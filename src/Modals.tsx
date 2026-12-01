@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Fingerprint, Play, Workflow, X } from 'lucide-react';
+import { Check, Copy, Fingerprint, Play, Workflow, X } from 'lucide-react';
 import { Github, Linkedin } from './BrandIcons';
-import LiveProjectPreview from './LiveProjectPreview';
-import { categoryLabels, profile } from './content';
-import type { Project } from './content';
+import { profile } from './content';
 
 function useNativeDialog(onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -19,7 +17,7 @@ function useNativeDialog(onClose: () => void) {
   return ref;
 }
 
-function GymDemo() {
+export function GymDemo() {
   const [membership, setMembership] = useState<'active' | 'expired'>('active');
   const [scan, setScan] = useState<'idle' | 'scanning' | 'granted' | 'denied'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,7 +44,7 @@ function GymDemo() {
   </div>;
 }
 
-function AutomationDemo({ type }: { type: 'news' | 'social' | 'clips' }) {
+export function AutomationDemo({ type }: { type: 'news' | 'social' | 'clips' }) {
   const steps = type === 'news' ? ['Create article', 'Prepare content', 'Publish article']
     : type === 'clips' ? ['Watch stream', 'Find highlight', 'Cut clip', 'Publish clip']
     : ['Create post', 'Prepare content', 'Publish post'];
@@ -65,32 +63,6 @@ function AutomationDemo({ type }: { type: 'news' | 'social' | 'clips' }) {
       <small aria-live="polite">{!running && step === steps.length - 1 ? 'Done. Nothing was actually published.' : 'A local preview of the workflow.'}</small>
     </div>
   </div>;
-}
-
-export function ProjectModal({ project, onClose, onContact }: { project: Project; onClose: () => void; onContact: () => void }) {
-  const ref = useNativeDialog(onClose);
-  const demo = project.visual === 'gym' ? <GymDemo /> : ['news', 'social', 'clips'].includes(project.visual) ? <AutomationDemo type={project.visual as 'news' | 'social' | 'clips'} /> : null;
-  return <dialog ref={ref} className="modal modal-project" data-lenis-prevent onClick={e => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="project-title">
-    <div className="modal-inner">
-      <button className="modal-close" onClick={onClose} aria-label="Close project"><X size={20} /></button>
-      {project.url && <div className="modal-preview"><LiveProjectPreview project={project} key={project.id} /></div>}
-      <div className="modal-body">
-        <div className="modal-meta"><span>{categoryLabels[project.category]}</span><span>{project.status}</span></div>
-        <h2 id="project-title">{project.title}</h2>
-        <p className="modal-lede">{project.description}</p>
-        <p>{project.summary}</p>
-        <dl className="modal-role"><dt>My role</dt><dd>{project.role}</dd></dl>
-        <h3>What went into it</h3>
-        <ul className="modal-features">{project.features.map(f => <li key={f}><Check size={16} />{f}</li>)}</ul>
-        {demo}
-        <div className="modal-actions">
-          {project.url && <a className="btn btn-accent" href={project.url} target="_blank" rel="noreferrer">Visit live site <ArrowUpRight size={16} /></a>}
-          {project.secondUrl && <a className="btn btn-line" href={project.secondUrl} target="_blank" rel="noreferrer">{project.secondLabel} <ArrowUpRight size={16} /></a>}
-          <button className={`btn ${project.url ? 'btn-ghost' : 'btn-accent'}`} onClick={onContact}>Build something like this</button>
-        </div>
-      </div>
-    </div>
-  </dialog>;
 }
 
 export function ContactModal({ onClose }: { onClose: () => void }) {

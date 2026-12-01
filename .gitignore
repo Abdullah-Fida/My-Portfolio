@@ -7,3 +7,4 @@ test-results/
 .sites-local/
 qa/
 scripts/
+.claude/

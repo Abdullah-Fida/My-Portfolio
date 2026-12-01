@@ -1,21 +1,17 @@
 # My-Portfolio
 
-Portfolio of **Abdullah Fida**: Shopify stores, custom web apps and AI automation.
+Portfolio of **Abdullah Fida**: Shopify stores, websites and AI automation.
 
-Built with React 19, TypeScript, Vite, Three.js / React Three Fiber, GSAP (ScrollTrigger + SplitText) and Lenis smooth scrolling.
+React 19 · TypeScript · Vite · Three.js / React Three Fiber · GSAP (ScrollTrigger + SplitText) · Lenis.
 
-## Highlights
+## What's inside
 
-- **One 3D world behind the whole page.** A single fixed WebGL canvas; the camera follows the page scroll 1:1, so 3D pieces stay pinned to their sections (project ring, wireframe orb, workflow pipeline, gyroscope, shape cluster) while floating objects at other depths give real parallax.
-- **Loads in one go.** A minimal boot screen waits for fonts, decoded images, uploaded textures and compiled shaders, then the page and 3D reveal together (7 s safety timeout).
-
-- **3D hero**: a ring of curved screens showing real captures of live projects, rendered with a custom GLSL shader (rounded corners, scroll-reactive bend + RGB shift, hover glow, depth fade). Drag to spin, click a screen to open the case study.
-- **Two more live 3D scenes**: a workflow pipeline with data particles flowing between stations (Systems), and a cluster of glossy shapes that follow the pointer (Contact). Each renders only while on screen.
-- **Case-study list** with scroll-driven image reveals.
-- **Interactive walkthroughs** for the gym access system and AI publishing / clipping automations.
-- Word-by-word scroll reveal, line-mask headline reveals, count-up stats, smooth scrolling.
-- Real GitHub contribution calendar, live site previews (where the site allows framing), downloadable CV.
-- Respects `prefers-reduced-motion`; WebGL pauses when the hero is off-screen and falls back to an image if WebGL fails.
+- **One 3D world behind every page.** A single fixed WebGL canvas whose camera follows the page scroll 1:1, so 3D objects stay pinned to the DOM "stages" they belong to.
+- **Projects as 3D devices.** Every project is shown on a laptop and phone built in Three.js, with unlit, colour-exact screens showing real desktop and mobile captures of the live sites. Lids open as cards scroll into view; screens dissolve between captures; devices turn gently with scroll and pointer.
+- **Dedicated case-study pages** at `/work/:id`: 3D hero, role/market/platform, the business and the challenge, what was built, outcome, desktop + mobile screens, live preview or interactive walkthrough, and the next project.
+- **Organised work index** with category filters.
+- **Loads in one go.** A boot screen waits for fonts, every device screen, uploaded textures and compiled shaders, then the page and 3D reveal together (8 s safety timeout).
+- The three private systems (gym access, social agent, stream clipping) use clearly labelled **interface illustrations** in `public/assets/illustrations/`, not screenshots of the real systems.
 
 ## Run locally
 
@@ -26,11 +22,17 @@ npm run build      # production build in dist/
 npm run preview
 ```
 
+`vercel.json` rewrites all routes to `index.html` so `/work/:id` URLs work when deployed.
+
 ## Editing content
 
-All project text, links and services live in `src/content.ts`. The 3D ring's screens are the `heroPanels` list in the same file.
+All project copy lives in `src/content.ts` (`projects`, `services`, `process`). Each project lists its `screens` (desktop + mobile images) and a `tint` for its stage background.
 
 ## Design
 
-- Type: Satoshi (300 to 700) throughout
-- Colour (dark theme): background `#111110`, text `#ecebe6`, periwinkle accent `#7b8cff`
+- Theme: Gallery white. Background `#f6f5f2`, ink `#111113`, accent `#1f4bff`
+- Type: Satoshi (400 / 500 / 700)
+
+## Credits
+
+3D implementation guided by [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) (MIT): unlit colour-exact screen materials, contact-shadow blobs, single-pass transparency, adaptive DPR via `PerformanceMonitor`.
