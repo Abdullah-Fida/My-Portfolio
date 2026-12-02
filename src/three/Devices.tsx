@@ -6,21 +6,25 @@ import * as THREE from 'three';
 import { tex } from '../content';
 
 /* ————————————————————————————————————————————————
-   Dimensions (laptop ≈ a 14" notebook, phone ≈ a modern 6.1" phone)
+   Dimensions: a modern 14" notebook (MacBook Pro-like proportions) and a 6.1" phone
    ———————————————————————————————————————————————— */
 const LAPTOP_W = 3.3;
-const LAPTOP_D = 2.25;
-const BASE_T = 0.1;
-const SCREEN_W = 3.08;
+const LAPTOP_D = 2.32;
+const BASE_T = 0.092;
+const LID_T = 0.034;
+const SCREEN_W = 3.15;
 const SCREEN_H = SCREEN_W / 1.6; // captures are 1280 px wide, 16:10 viewport
-const LID_H = SCREEN_H + 0.2;
+const BEZEL_BOTTOM = 0.095;
+const BEZEL_TOP = 0.07;
+const LID_H = SCREEN_H + BEZEL_BOTTOM + BEZEL_TOP;
+const HINGE_Z = -LAPTOP_D / 2 + 0.035;
 const PHONE_W = 0.98;
 const PHONE_H = 2.04;
 const PHONE_T = 0.085;
 const PHONE_SCREEN_W = 0.9;
 const PHONE_SCREEN_H = PHONE_SCREEN_W * (844 / 390);
 
-/* Keyboard layout in key units (1 = a letter key). */
+/* Keyboard layout in key units (1 = a letter key); the top row is half-height function keys. */
 const KEY_ROWS: { h: number; keys: number[] }[] = [
   { h: 0.55, keys: Array(14).fill(1.036) },
   { h: 1, keys: [1, ...Array(12).fill(1), 1.5] },
@@ -29,54 +33,82 @@ const KEY_ROWS: { h: number; keys: number[] }[] = [
   { h: 1, keys: [2.3, ...Array(10).fill(1), 2.2] },
   { h: 1, keys: [1, 1, 1.2, 1.25, 5.05, 1.25, 1.2, 1, 1] },
 ];
-const KB_W = 2.62;
+const KB_W = 2.56;
 const KEY_U = KB_W / 14.5;
-const KEY_GAP = 0.024;
+const KEY_GAP = 0.022;
 const KEY_CAP = KEY_U - KEY_GAP; // a letter key's cap; wider keys scale from it
+const KB_Z = -0.42;
+const PAD_W = 1.62;
+const PAD_D = 0.98;
+const PAD_Z = 0.56;
+
+/** Soft radial gradient drawn once to a canvas (contact shadows, screen glow). */
+function radial(stops: [number, string][], size = 128) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d')!;
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  stops.forEach(([o, col]) => grad.addColorStop(o, col));
+  g.fillStyle = grad; g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Fine noise used as a roughness map: anodised aluminium has a faint grain, never a flat sheen. */
+function grainTexture() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d')!;
+  const img = g.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) { const v = 150 + Math.random() * 60; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(6, 6);
+  return t;
+}
 
 /* ————————————————————————————————————————————————
    Shared materials and geometry, built once
    ———————————————————————————————————————————————— */
 const shared = (() => {
-  // Bead-blasted aluminium: bright, slightly soft reflections.
-  const aluminium = new THREE.MeshPhysicalMaterial({ color: '#dfe1e6', metalness: 0.9, roughness: 0.26, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 1.6 });
-  const aluminiumEdge = new THREE.MeshPhysicalMaterial({ color: '#eef0f3', metalness: 1, roughness: 0.16, envMapIntensity: 1.6 });
-  const well = new THREE.MeshStandardMaterial({ color: '#141417', metalness: 0.4, roughness: 0.7 });
-  const keycap = new THREE.MeshPhysicalMaterial({ color: '#0c0c0e', metalness: 0.15, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.5, envMapIntensity: 0.9 });
-  const glassBlack = new THREE.MeshPhysicalMaterial({ color: '#050507', metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
-  const trackpad = new THREE.MeshPhysicalMaterial({ color: '#c9cbd1', metalness: 0.55, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3 });
-  const titanium = new THREE.MeshPhysicalMaterial({ color: '#8d8a86', metalness: 1, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.18, envMapIntensity: 1.4 });
-  const hinge = new THREE.MeshStandardMaterial({ color: '#1d1d20', metalness: 0.8, roughness: 0.35 });
-  const lens = new THREE.MeshPhysicalMaterial({ color: '#1a2140', metalness: 0.2, roughness: 0.05, clearcoat: 1, envMapIntensity: 2 });
+  const grain = grainTexture();
+  // Space-black anodised aluminium, with a polished diamond-cut chamfer catching the light.
+  const shell = new THREE.MeshPhysicalMaterial({ color: '#232428', metalness: 0.7, roughness: 0.48, roughnessMap: grain, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 1.05 });
+  const chamfer = new THREE.MeshPhysicalMaterial({ color: '#c4c6cc', metalness: 1, roughness: 0.1, envMapIntensity: 2.4 });
+  const well = new THREE.MeshStandardMaterial({ color: '#08080a', metalness: 0.3, roughness: 0.8 });
+  const keycap = new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', metalness: 0.1, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.55, envMapIntensity: 0.7 });
+  const glassBlack = new THREE.MeshPhysicalMaterial({ color: '#030304', metalness: 0.2, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 });
+  const trackpad = new THREE.MeshPhysicalMaterial({ color: '#1f2024', metalness: 0.4, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 0.8 });
+  const padEdge = new THREE.MeshStandardMaterial({ color: '#141417', metalness: 0.6, roughness: 0.5 });
+  const titanium = new THREE.MeshPhysicalMaterial({ color: '#45464b', metalness: 1, roughness: 0.3, roughnessMap: grain, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.7 });
+  const hinge = new THREE.MeshStandardMaterial({ color: '#0e0e10', metalness: 0.7, roughness: 0.45 });
+  const lens = new THREE.MeshPhysicalMaterial({ color: '#141a33', metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: 2.4 });
 
   // Speaker grilles: a fine grid of holes, drawn once.
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 512;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#c8cacf'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#16161a';
-  for (let y = 6; y < c.height; y += 9) for (let x = 6 + ((y / 9) % 2) * 4.5; x < c.width - 3; x += 9) { g.beginPath(); g.arc(x, y, 2.1, 0, Math.PI * 2); g.fill(); }
-  const grilleTex = new THREE.CanvasTexture(c);
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 512;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#26272b'; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = '#050506';
+  for (let y = 6; y < cv.height; y += 8) for (let x = 6 + ((y / 8) % 2) * 4; x < cv.width - 3; x += 8) { g.beginPath(); g.arc(x, y, 1.9, 0, Math.PI * 2); g.fill(); }
+  const grilleTex = new THREE.CanvasTexture(cv);
   grilleTex.colorSpace = THREE.SRGBColorSpace;
   grilleTex.anisotropy = 8;
-  const grille = new THREE.MeshStandardMaterial({ map: grilleTex, metalness: 0.85, roughness: 0.35, envMapIntensity: 1.2 });
+  const grille = new THREE.MeshStandardMaterial({ map: grilleTex, metalness: 0.8, roughness: 0.4, envMapIntensity: 1.3 });
 
-  // Soft contact shadow for the dark stage.
-  const s = document.createElement('canvas');
-  s.width = s.height = 128;
-  const sg = s.getContext('2d')!;
-  const grad = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(0,0,0,0.75)');
-  grad.addColorStop(0.5, 'rgba(0,0,0,0.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  sg.fillStyle = grad; sg.fillRect(0, 0, 128, 128);
-  const shadowTex = new THREE.CanvasTexture(s);
-  shadowTex.colorSpace = THREE.SRGBColorSpace;
-  const shadow = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, toneMapped: false });
+  const shadow = new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(0,0,0,0.85)'], [0.5, 'rgba(0,0,0,0.35)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false, toneMapped: false });
+  // Light from the display falling on the deck.
+  const glow = new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(255,255,255,0.5)'], [0.6, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 });
 
   const pill = new THREE.Shape();
   pill.absarc(-0.07, 0, 0.032, Math.PI / 2, Math.PI * 1.5, false);
   pill.absarc(0.07, 0, 0.032, -Math.PI / 2, Math.PI / 2, false);
+
+  // Thumb scoop at the front edge.
+  const scoop = new THREE.Shape();
+  scoop.absellipse(0, 0, 0.26, 0.045, 0, Math.PI, true);
 
   // Every keycap as one instanced mesh: real 3D keys, a single draw call per laptop.
   const keyMatrices: THREE.Matrix4[] = [];
@@ -97,20 +129,26 @@ const shared = (() => {
   }
 
   return {
-    aluminium, aluminiumEdge, well, keycap, glassBlack, trackpad, titanium, hinge, lens, grille, shadow, keyMatrices, rowsDepth,
-    base: new RoundedBoxGeometry(LAPTOP_W, BASE_T, LAPTOP_D, 8, 0.05),
-    baseLip: new RoundedBoxGeometry(LAPTOP_W - 0.02, 0.012, LAPTOP_D - 0.02, 6, 0.006),
-    wellGeo: new RoundedBoxGeometry(KB_W + 0.08, 0.01, rowsDepth + 0.08, 4, 0.004),
-    key: new RoundedBoxGeometry(KEY_CAP, 0.026, KEY_CAP, 3, 0.011),
-    pad: new RoundedBoxGeometry(1.36, 0.006, 0.84, 6, 0.003),
-    lid: new RoundedBoxGeometry(LAPTOP_W, LID_H, 0.05, 8, 0.024),
-    bezel: new RoundedBoxGeometry(LAPTOP_W - 0.04, LID_H - 0.04, 0.008, 6, 0.004),
-    hingeBar: new THREE.CylinderGeometry(0.042, 0.042, LAPTOP_W - 0.6, 32),
+    shell, chamfer, well, keycap, glassBlack, trackpad, padEdge, titanium, hinge, lens, grille, shadow, glow, keyMatrices, rowsDepth,
+    base: new RoundedBoxGeometry(LAPTOP_W, BASE_T, LAPTOP_D, 10, 0.045),
+    // A slightly smaller deck plate over a polished plate leaves a thin bright chamfer all round.
+    chamferPlate: new RoundedBoxGeometry(LAPTOP_W - 0.006, 0.004, LAPTOP_D - 0.006, 6, 0.0018),
+    deck: new RoundedBoxGeometry(LAPTOP_W - 0.034, 0.004, LAPTOP_D - 0.034, 6, 0.0018),
+    wellGeo: new RoundedBoxGeometry(KB_W + 0.05, 0.004, rowsDepth + 0.05, 4, 0.0018),
+    key: new RoundedBoxGeometry(KEY_CAP, 0.018, KEY_CAP, 3, 0.012),
+    pad: new RoundedBoxGeometry(PAD_W, 0.003, PAD_D, 8, 0.0014),
+    padRim: new RoundedBoxGeometry(PAD_W + 0.012, 0.0028, PAD_D + 0.012, 8, 0.0013),
+    lid: new RoundedBoxGeometry(LAPTOP_W, LID_H, LID_T, 10, 0.016),
+    lidChamfer: new RoundedBoxGeometry(LAPTOP_W - 0.004, LID_H - 0.004, 0.003, 6, 0.0014),
+    glassFront: new RoundedBoxGeometry(LAPTOP_W - 0.03, LID_H - 0.03, 0.003, 6, 0.0014),
+    notch: new RoundedBoxGeometry(0.36, 0.075, 0.002, 4, 0.0009),
+    hingeBar: new THREE.CylinderGeometry(0.03, 0.03, LAPTOP_W - 0.72, 32),
     phone: new RoundedBoxGeometry(PHONE_W, PHONE_H, PHONE_T, 10, 0.042),
     phoneGlass: new RoundedBoxGeometry(PHONE_W - 0.025, PHONE_H - 0.025, 0.006, 8, 0.003),
     button: new RoundedBoxGeometry(0.02, 0.2, 0.03, 3, 0.008),
     island: new THREE.ShapeGeometry(pill, 16),
-    dot: new THREE.CircleGeometry(0.016, 24),
+    scoop: new THREE.ShapeGeometry(scoop, 24),
+    dot: new THREE.CircleGeometry(0.011, 24),
     plane: new THREE.PlaneGeometry(1, 1),
   };
 })();
@@ -244,38 +282,45 @@ function Keys() {
   return <instancedMesh ref={ref} args={[shared.key, shared.keycap, shared.keyMatrices.length]} />;
 }
 
-const KB_Z = -0.36;
-
 export function Laptop({ screens, index = 0, open, power, scroll }: { screens: string[]; index?: number; open: { current: number }; power: { current: number }; scroll: { current: number } }) {
   const lid = useRef<THREE.Group>(null);
-  const mat = useScreen(screens, index, [SCREEN_W, SCREEN_H], 0.035, scroll);
+  const glow = useMemo(() => shared.glow.clone(), []);
+  const mat = useScreen(screens, index, [SCREEN_W, SCREEN_H], 0.045, scroll);
   useFrame(() => {
-    if (lid.current) lid.current.rotation.x = THREE.MathUtils.lerp(Math.PI / 2 - 0.03, -0.26, open.current);
+    if (lid.current) lid.current.rotation.x = THREE.MathUtils.lerp(Math.PI / 2 - 0.02, -0.28, open.current);
     mat.uniforms.uOn.value = power.current;
+    glow.opacity = power.current * 0.16;
   });
   const top = BASE_T;
+  const screenY = BEZEL_BOTTOM + SCREEN_H / 2;
   return <group>
-    {/* base */}
-    <mesh geometry={shared.base} material={shared.aluminium} position={[0, BASE_T / 2, 0]} />
-    <mesh geometry={shared.baseLip} material={shared.aluminiumEdge} position={[0, top - 0.004, 0]} />
-    {/* keyboard well and keys */}
-    <mesh geometry={shared.wellGeo} material={shared.well} position={[0, top + 0.001, KB_Z]} />
-    <group position={[0, top + 0.012, KB_Z]}><Keys /></group>
+    {/* base: anodised shell, polished chamfer, deck */}
+    <mesh geometry={shared.base} material={shared.shell} position={[0, BASE_T / 2, 0]} />
+    <mesh geometry={shared.chamferPlate} material={shared.chamfer} position={[0, top - 0.0015, 0]} />
+    <mesh geometry={shared.deck} material={shared.shell} position={[0, top, 0]} />
+    <mesh geometry={shared.scoop} material={shared.well} rotation={[-Math.PI / 2, 0, 0]} position={[0, top + 0.0025, LAPTOP_D / 2 - 0.017]} />
+    {/* keyboard: black surround with 3D keycaps */}
+    <mesh geometry={shared.wellGeo} material={shared.well} position={[0, top + 0.0012, KB_Z]} />
+    <group position={[0, top + 0.009, KB_Z]}><Keys /></group>
     {/* speaker grilles either side of the keyboard */}
-    {[-1, 1].map(s => <mesh key={s} geometry={shared.plane} material={shared.grille} rotation={[-Math.PI / 2, 0, 0]} position={[s * (KB_W / 2 + 0.17), top + 0.0035, KB_Z]} scale={[0.17, shared.rowsDepth + 0.06, 1]} />)}
-    {/* trackpad */}
-    <mesh geometry={shared.pad} material={shared.trackpad} position={[0, top + 0.002, 0.6]} />
+    {[-1, 1].map(s => <mesh key={s} geometry={shared.plane} material={shared.grille} rotation={[-Math.PI / 2, 0, 0]} position={[s * (KB_W / 2 + 0.2), top + 0.0026, KB_Z]} scale={[0.15, shared.rowsDepth + 0.02, 1]} />)}
+    {/* flush glass trackpad */}
+    <mesh geometry={shared.padRim} material={shared.padEdge} position={[0, top + 0.0012, PAD_Z]} />
+    <mesh geometry={shared.pad} material={shared.trackpad} position={[0, top + 0.0016, PAD_Z]} />
+    {/* screen light on the deck */}
+    <mesh geometry={shared.plane} material={glow} rotation={[-Math.PI / 2, 0, 0]} position={[0, top + 0.004, HINGE_Z + 0.55]} scale={[3.6, 1.3, 1]} />
     {/* hinge */}
-    <mesh geometry={shared.hingeBar} material={shared.hinge} rotation={[0, 0, Math.PI / 2]} position={[0, top, -LAPTOP_D / 2 + 0.03]} />
-    {/* lid */}
-    <group ref={lid} position={[0, top, -LAPTOP_D / 2 + 0.03]}>
-      <mesh geometry={shared.lid} material={shared.aluminium} position={[0, LID_H / 2, -0.026]} />
-      <mesh geometry={shared.bezel} material={shared.glassBlack} position={[0, LID_H / 2, 0.002]} />
-      <mesh geometry={shared.plane} material={mat} position={[0, LID_H / 2 - 0.02, 0.0075]} scale={[SCREEN_W, SCREEN_H, 1]} />
-      {/* camera */}
-      <mesh geometry={shared.dot} material={shared.lens} position={[0, LID_H / 2 + SCREEN_H / 2 + 0.035, 0.0075]} />
+    <mesh geometry={shared.hingeBar} material={shared.hinge} rotation={[0, 0, Math.PI / 2]} position={[0, top - 0.008, HINGE_Z - 0.005]} />
+    {/* lid: shell, chamfer, edge-to-edge black glass, display, notch */}
+    <group ref={lid} position={[0, top, HINGE_Z]}>
+      <mesh geometry={shared.lid} material={shared.shell} position={[0, LID_H / 2, -LID_T / 2]} />
+      <mesh geometry={shared.lidChamfer} material={shared.chamfer} position={[0, LID_H / 2, 0.0008]} />
+      <mesh geometry={shared.glassFront} material={shared.glassBlack} position={[0, LID_H / 2, 0.0024]} />
+      <mesh geometry={shared.plane} material={mat} position={[0, screenY, 0.0042]} scale={[SCREEN_W, SCREEN_H, 1]} />
+      <mesh geometry={shared.notch} material={shared.glassBlack} position={[0, BEZEL_BOTTOM + SCREEN_H - 0.024, 0.0048]} />
+      <mesh geometry={shared.dot} material={shared.lens} position={[0, BEZEL_BOTTOM + SCREEN_H - 0.006, 0.0062]} />
     </group>
-    <mesh geometry={shared.plane} material={shared.shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0.08]} scale={[5.4, 3.8, 1]} />
+    <mesh geometry={shared.plane} material={shared.shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0.05]} scale={[5.2, 3.6, 1]} />
   </group>;
 }
 

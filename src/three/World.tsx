@@ -9,7 +9,7 @@ import { scene } from '../store';
 import { DEVICE_SET_HEIGHT, DEVICE_SET_WIDTH, DeviceSet } from './Devices';
 import { Icon } from './Icons';
 import type { IconKind } from './Icons';
-import { RING_SIZE, Ring } from './Ring';
+import { PANEL_H, PANEL_W, RING_RADIUS, RING_TILT, Ring } from './Ring';
 
 /**
  * One 3D world behind every page. The camera follows the page scroll 1:1, so objects at z = 0
@@ -127,18 +127,22 @@ function Stage({ selector, project, index = 0, fill = 0.72, hero = false, childr
 function HeroRing({ motion }: { motion: boolean }) {
   const box = useAnchor('.hero-stage');
   const g = useRef<THREE.Group>(null);
-  useFrame(() => {
+  useFrame(state => {
     const b = box.current;
     if (!g.current) return;
     g.current.visible = b.ok;
     if (!b.ok) return;
-    // The tilted ring's front screen sits low and close to the camera, so fit by height and lift it.
-    // On phones the ring may run off both edges so the front screen stays readable.
+    // Size by the front screen, accounting for perspective: it sits RING_RADIUS·s nearer the camera,
+    // so it looks D / (D - R·s) times larger than at the anchor plane.
     const narrow = innerWidth < 760;
-    // The ring sits above the headline, so keep its floor reflection inside the stage.
-    const scale = Math.min((b.w * (narrow ? 1.6 : 0.72)) / RING_SIZE.w, b.h / (RING_SIZE.h * (narrow ? 1.75 : 2.15)));
-    g.current.position.set(b.x, b.y + b.h * (narrow ? 0.12 : 0.15), 0);
-    g.current.scale.setScalar(scale);
+    const fit = (target: number, size: number) => (D * target) / (size * D + RING_RADIUS * target);
+    const s = Math.min(fit(b.w * (narrow ? 0.8 : 0.46), PANEL_W), fit(b.h * (narrow ? 0.5 : 0.6), PANEL_H));
+    // Place the group so the (tilted, nearer) front screen projects onto the stage, a little high.
+    const zf = Math.cos(RING_TILT) * RING_RADIUS * s;
+    const camY = state.camera.position.y;
+    const targetY = b.y + b.h * (narrow ? 0.02 : 0.04);
+    g.current.position.set(b.x, camY + (targetY - camY) * (D - zf) / D + Math.sin(RING_TILT) * RING_RADIUS * s, 0);
+    g.current.scale.setScalar(s);
   });
   return <group ref={g} visible={false}><Ring motion={motion} /></group>;
 }
@@ -193,7 +197,7 @@ function Studio() {
     <Lightformer form="rect" intensity={4} position={[-6, 1.5, 1]} rotation-y={Math.PI / 2} scale={[1.2, 8, 1]} />
     <Lightformer form="rect" intensity={3} color="#dfe6ff" position={[6, 1.5, -1]} rotation-y={-Math.PI / 2} scale={[1.2, 8, 1]} />
     <Lightformer form="rect" intensity={0.9} color="#9fb0ff" position={[0, 1, 9]} scale={[10, 3, 1]} />
-    <Lightformer form="rect" intensity={2.2} position={[0, 5, -7]} scale={[16, 7, 1]} />
+    <Lightformer form="rect" intensity={0.9} position={[0, 5, -7]} scale={[16, 5, 1]} />
     <Lightformer form="ring" intensity={1.2} color="#ffffff" position={[3, 4, -6]} scale={3} />
   </Environment>;
 }

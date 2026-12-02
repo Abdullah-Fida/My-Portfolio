@@ -7,13 +7,13 @@ import { heroPanels } from '../content';
 import { navigate } from '../router';
 import { scene, setRingFocus, setRingHover } from '../store';
 
-const PANEL_W = 3.3;
-const PANEL_H = 2.15;
+export const PANEL_W = 3.3;
+export const PANEL_H = 2.15;
 const GAP = 0.55;
 const COUNT = heroPanels.length;
 const STEP = (Math.PI * 2) / COUNT;
 export const RING_RADIUS = (COUNT * (PANEL_W + GAP)) / (Math.PI * 2);
-export const RING_SIZE = { w: RING_RADIUS * 2 + 1.2, h: PANEL_H + 1.4 };
+export const RING_TILT = 0.12;
 const FLOOR = -PANEL_H / 2 - 0.16;
 const DWELL = 3.4;
 const BG = new THREE.Color('#0a0a0c');
@@ -116,15 +116,15 @@ const fragment = /* glsl */ `
     // Side screens recede into the dark background.
     float lit = max(uHover, uFocus);
     float side = 1.0 - smoothstep(-0.3, 1.0, uFacing);
-    col = mix(col, uBg, side * 0.6 * (1.0 - lit));
+    col = mix(col, uBg, side * 0.38 * (1.0 - lit));
 
     // Glass: a soft studio reflection that slides across as the ring turns.
     vec3 r = reflect(-normalize(vView), normalize(vNormal));
     float strip = smoothstep(0.22, 0.0, abs(r.x - 0.25)) * smoothstep(-0.5, 0.5, r.y);
     float fres = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 2.0);
-    col += strip * 0.1 * (0.5 + fres) * (0.4 + lit);
+    col += strip * 0.06 * (0.5 + fres) * (0.4 + lit);
     float band = fract((vUv.x * 0.8 + vUv.y * 0.35) - uTime * 0.12);
-    col += smoothstep(0.0, 0.07, band) * smoothstep(0.18, 0.07, band) * 0.06 * uFocus;
+    col += smoothstep(0.0, 0.07, band) * smoothstep(0.18, 0.07, band) * 0.035 * uFocus;
 
     // Edge: thin white glass rim, accent on hover.
     float edge = smoothstep(-0.026, -0.006, d);
@@ -132,10 +132,10 @@ const fragment = /* glsl */ `
 
     bool front = uReflect > 0.5 ? !gl_FrontFacing : gl_FrontFacing;
     if (!front) col = mix(uBg, vec3(0.5, 0.55, 0.7), 0.35);
-    col = mix(col, uBg, smoothstep(uFar - 8.0, uFar, vDepth) * 0.85);
+    col = mix(col, uBg, smoothstep(0.1, -0.8, uFacing) * 0.75);
 
     float a = alpha * smoothstep(0.0, 0.25, uIntro);
-    if (!front) a *= 0.22; // far side reads as faint frosted glass
+    if (!front) a *= 0.07; // far side: only a faint hint of glass
     if (uReflect > 0.5) a *= smoothstep(0.45, 0.0, vUv.y) * 0.14;
     gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
@@ -167,7 +167,7 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
 
   const frameMat = useMemo(() => new THREE.MeshPhysicalMaterial({
     color: '#ffffff', metalness: 0, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true,
-    opacity: reflect ? 0.04 : 0.22, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4,
+    opacity: reflect ? 0.02 : 0.1, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4,
   }), [reflect]);
 
   useFrame((state, delta) => {
@@ -183,7 +183,7 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
     u.uHover.value = hover.current; u.uFocus.value = focus.current; u.uFacing.value = facing;
     u.uVelocity.value = scene.smoothVelocity; u.uTime.value = t; u.uIntro.value = intro;
     u.uFar.value = state.camera.position.z + RING_RADIUS;
-    frameMat.opacity = (reflect ? 0.03 : 0.22) * intro;
+    frameMat.opacity = (reflect ? 0.02 : 0.1) * intro;
     if (mesh.current) mesh.current.position.z = RING_RADIUS + focus.current * 0.5 + hover.current * 0.12;
   });
 
@@ -262,7 +262,7 @@ export function Ring({ motion }: { motion: boolean }) {
     const f = ((Math.round(-s.ringRotation / STEP) % COUNT) + COUNT) % COUNT;
     if (f !== lastFocus.current) { lastFocus.current = f; setRingFocus(f); }
     if (group.current) {
-      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, 0.15 + s.pointerY * 0.03, 2.5, delta);
+      group.current.rotation.x = THREE.MathUtils.damp(group.current.rotation.x, RING_TILT + s.pointerY * 0.02, 2.5, delta);
       group.current.rotation.z = THREE.MathUtils.damp(group.current.rotation.z, s.pointerX * 0.02, 2.5, delta);
       group.current.position.y = Math.sin(t * 0.6) * 0.04;
     }
