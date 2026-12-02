@@ -250,19 +250,16 @@ export const projectById = (id: string) => projects.find(p => p.id === id);
  */
 export const tex = (src: string) => src.replace('/assets/previews/', '/assets/previews/tex/');
 
-/** Every image the 3D layer uses, preloaded during boot so nothing pops in. */
-export const allScreenImages = Array.from(new Set(projects.flatMap(p => p.screens.flatMap(s => [tex(s.desktop), tex(s.mobile)]))));
 
 /** Screens on the hero ring (sharp 2048×1280 crops of each page's first screen). Each one opens its project. */
 export const heroPanels: { image: string; project: string; label: string }[] = [
   { image: '/assets/previews/ring/tcg-nl.jpg', project: 'the-tcg-plug', label: 'The TCG Plug' },
   { image: '/assets/previews/ring/everhandy.jpg', project: 'everhandy', label: 'Everhandy' },
-  { image: '/assets/previews/ring/pressvane.jpg', project: 'pressvane', label: 'PressVane' },
-  { image: '/assets/previews/ring/wovenaa.jpg', project: 'wovenaa', label: 'Wovenaa' },
   { image: '/assets/previews/ring/zonyx.jpg', project: 'zonyx', label: 'Zonyx Auto Insurance' },
-  { image: '/assets/previews/ring/gym.jpg', project: 'gym-management', label: 'Gym Access System' },
-  { image: '/assets/previews/ring/ahsantechlink.jpg', project: 'ahsantechlink', label: 'Ahsan Techlink' },
+  { image: '/assets/previews/ring/wovenaa.jpg', project: 'wovenaa', label: 'Wovenaa' },
+  { image: '/assets/previews/ring/pressvane.jpg', project: 'pressvane', label: 'PressVane' },
   { image: '/assets/previews/ring/ikonnect.jpg', project: 'ikonnect', label: 'Ikonnect Service' },
+  { image: '/assets/previews/ring/ahsantechlink.jpg', project: 'ahsantechlink', label: 'Ahsan Techlink' },
   { image: '/assets/previews/ring/tcg-shop.jpg', project: 'the-tcg-plug', label: 'The TCG Plug · Live shop' },
 ];
 

@@ -68,7 +68,7 @@ export default function GitHubActivity() {
   const fetchedDate = new Date(activity.fetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
   return <section className="github-section section-pad" ref={section} aria-labelledby="github-heading">
-    <div className="github-intro"><div><span className="eyebrow">THE WORK BETWEEN THE PROJECTS</span><h2 id="github-heading">Still making things.</h2></div><a className="text-link" href={profile.github} target="_blank" rel="noreferrer"><Github size={19} />@Abdullah-Fida</a></div>
+    <div className="github-intro"><div><span className="eyebrow">THE WORK BETWEEN THE PROJECTS</span><h2 id="github-heading">Still making things.</h2></div><div className="decor decor-github" data-decor="github" aria-hidden="true" /><a className="text-link" href={profile.github} target="_blank" rel="noreferrer"><Github size={19} />@Abdullah-Fida</a></div>
     <div className="github-panel"><div className="github-panel-heading"><span><Github size={21} /><strong>My GitHub, in green.</strong></span><span className="github-total"><strong>{activity.total.toLocaleString()}</strong> contributions this past year</span></div>
       <div className="github-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Contribution calendar. Scroll horizontally to see the full year.">
         <svg className="github-calendar" viewBox={`0 0 ${calendar.weeks * 15 + 36} 137`} role="img" aria-label={`Abdullah-Fida: ${activity.total} GitHub contributions from ${dateLabel(calendar.days[0].date)} to ${dateLabel(calendar.days[calendar.days.length - 1].date)}.`}>

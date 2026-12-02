@@ -8,10 +8,11 @@ React 19 · TypeScript · Vite · Three.js / React Three Fiber · GSAP (ScrollTr
 
 - **One 3D world behind every page.** A single fixed WebGL canvas whose camera follows the page scroll 1:1, so 3D objects stay pinned to the DOM "stages" they belong to.
 - **Projects as 3D devices.** Every project is shown on a laptop (instanced 3D keycaps, speaker grilles, glass trackpad) and a phone built in Three.js, with unlit, colour-exact screens showing real full-page captures of the live sites. Lids open as cards scroll into view, and the page on each screen scrolls down as you scroll the portfolio; screens dissolve between captures; devices turn gently with scroll and pointer.
-- **Hero ring** of project screens above the headline: drag to spin, click a screen to open its case study.
+- **Hero ring** of project screens above the headline (dedicated 2048×1280 first-screen captures, dark versions where a site has one), with a soft glow in the focused site's colour: drag to spin, click a screen to open its case study.
+- **Floating 3D icons** (chrome, glass and pearl) beside section headings, swaying and trailing the scroll.
 - **Dedicated case-study pages** at `/work/:id`: 3D hero, role/market/platform, the business and the challenge, what was built, outcome, desktop + mobile screens, live preview or interactive walkthrough, and the next project.
 - **Organised work index** with category filters.
-- **Loads in one go.** A boot screen waits for fonts, every device screen, uploaded textures and compiled shaders, then the page and 3D reveal together (8 s safety timeout).
+- **Fast first screen.** The boot screen waits only for fonts, the hero ring's images and its shaders; every other device screen streams in behind its own Suspense boundary. Images are decoded off the main thread (`ImageBitmapLoader`, with a fallback for Safari/old Firefox), GPU uploads are queued one at a time after the reveal, and every shader is compiled in parallel in the background (hidden objects included), so nothing stalls mid-scroll. Off-screen devices and icons are skipped entirely.
 - The three private systems (gym access, social agent, stream clipping) use clearly labelled **interface illustrations** in `public/assets/illustrations/`, not screenshots of the real systems.
 
 ## Run locally

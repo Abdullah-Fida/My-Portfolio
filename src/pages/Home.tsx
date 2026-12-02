@@ -104,6 +104,7 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
           <p className="eyebrow" data-reveal>Selected work</p>
           <h2 id="work-title" data-split>Projects</h2>
         </div>
+        <div className="decor decor-work" data-decor="work" aria-hidden="true" />
         <div className="filters" role="group" aria-label="Filter projects" data-reveal>
           {(Object.keys(categoryLabels) as Category[]).map(c => <button key={c} className={filter === c ? 'active' : ''} aria-pressed={filter === c} onClick={() => setFilter(c)}>{categoryLabels[c]}</button>)}
         </div>
@@ -118,6 +119,8 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
       <div className="section-head">
         <p className="eyebrow" data-reveal>Services</p>
         <h2 id="services-title" data-split>What I can help with</h2>
+        <div className="decor decor-services" data-decor="services" aria-hidden="true" />
+        <div className="decor decor-services-2" data-decor="services-2" aria-hidden="true" />
       </div>
       <div className="services">
         {services.map((s, i) => <article className="service" key={s.title} data-reveal onPointerEnter={() => { scene.hovered = `svc-${i}`; }} onPointerLeave={() => { scene.hovered = null; }}>
@@ -135,6 +138,7 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
       <div className="section-head">
         <p className="eyebrow" data-reveal>How I work</p>
         <h2 id="process-title" data-split>From first call to running smoothly</h2>
+        <div className="decor decor-process" data-decor="process" aria-hidden="true" />
       </div>
       <ol className="process">
         {process.map((s, i) => <li key={s.title} data-reveal onPointerEnter={() => { scene.hovered = `step-${i}`; }} onPointerLeave={() => { scene.hovered = null; }}><div className="icon-slot icon-slot-sm" data-icon={`step-${i}`} aria-hidden="true" /><span className="num">{String(i + 1).padStart(2, '0')}</span><h3>{s.title}</h3><p>{s.body}</p></li>)}
@@ -146,6 +150,7 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
       <div>
         <p className="eyebrow" data-reveal>About</p>
         <h2 id="about-title" data-split>I stay involved after launch.</h2>
+        <div className="decor-row" aria-hidden="true"><div className="decor decor-about" data-decor="about" /><div className="decor decor-about-2" data-decor="about-2" /></div>
       </div>
       <div className="about-body" data-reveal>
         <p className="lead">I work on the part customers see and the systems behind it.</p>

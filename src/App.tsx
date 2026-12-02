@@ -6,7 +6,7 @@ import Lenis from 'lenis';
 import { ArrowUp, ArrowUpRight, Menu, X } from 'lucide-react';
 import { Linkedin } from './BrandIcons';
 import { ContactModal } from './Modals';
-import { allScreenImages, projectById, projects, profile } from './content';
+import { heroPanels, projectById, projects, profile, tex } from './content';
 import { Link, navigate, usePath } from './router';
 import { reducedMotion } from './reveal';
 import { scene } from './store';
@@ -49,15 +49,19 @@ export default function App() {
   const progress = [fontsReady, imagesReady, sceneReady].filter(Boolean).length / 3;
   const lenis = useRef<Lenis | null>(null);
 
-  const onReady = useCallback(() => setSceneReady(true), []);
+  const onReady = useCallback(() => { performance.mark('boot:scene'); setSceneReady(true); }, []);
   const onFail = useCallback(() => setSceneReady(true), []);
   const openContact = useCallback(() => setContact(true), []);
   const closeContact = useCallback(() => setContact(false), []);
 
   // Boot: fonts + every device screen decoded + 3D compiled, then reveal everything together.
   useEffect(() => {
-    (document.fonts?.ready ?? Promise.resolve()).then(() => setFontsReady(true));
-    Promise.all(allScreenImages.map(src => { const img = new Image(); img.src = src; return img.decode().catch(() => undefined); })).then(() => setImagesReady(true));
+    (document.fonts?.ready ?? Promise.resolve()).then(() => { performance.mark('boot:fonts'); setFontsReady(true); });
+    // Only the first screen's images gate the reveal; everything else streams in afterwards.
+    const m = location.pathname.match(/^\/work\/([\w-]+)/);
+    const p = m ? projectById(m[1]) : undefined;
+    const first = p ? p.screens.flatMap(s => [tex(s.desktop), tex(s.mobile)]) : heroPanels.map(h => h.image);
+    Promise.all(first.map(src => { const img = new Image(); img.src = src; return img.decode().catch(() => undefined); })).then(() => { performance.mark('boot:images'); setImagesReady(true); });
     const t = setTimeout(() => setTimedOut(true), 8000);
     return () => clearTimeout(t);
   }, []);

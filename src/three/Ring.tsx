@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
+import { useTex, useTextures } from './textures';
 import * as THREE from 'three';
 import { heroPanels } from '../content';
 import { navigate } from '../router';
@@ -64,7 +64,6 @@ const fragment = /* glsl */ `
   uniform float uFocus;
   uniform float uFacing;
   uniform float uImageAspect;
-  uniform float uFar;
   uniform float uIntro;
   uniform float uTime;
   uniform float uReflect;
@@ -113,8 +112,12 @@ const fragment = /* glsl */ `
       col = texture2D(uMap, uv + 0.5).rgb;
     }
 
-    // Side screens recede into the dark background.
+    // Fit bright sites into the dark theme: ease the brightest whites, more so on screens off to the side.
     float lit = max(uHover, uFocus);
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col *= 1.0 - smoothstep(0.72, 1.0, luma) * mix(0.16, 0.07, lit);
+
+    // Side screens recede into the dark background.
     float side = 1.0 - smoothstep(-0.3, 1.0, uFacing);
     col = mix(col, uBg, side * 0.38 * (1.0 - lit));
 
@@ -128,7 +131,7 @@ const fragment = /* glsl */ `
 
     // Edge: thin white glass rim, accent on hover.
     float edge = smoothstep(-0.026, -0.006, d);
-    col = mix(col, mix(vec3(1.0), uAccent, uHover), edge * mix(0.28, 0.95, max(uHover, uFocus * 0.5)));
+    col = mix(col, mix(vec3(1.0), uAccent, uHover), edge * mix(0.16, 0.9, max(uHover, uFocus * 0.35)));
 
     bool front = uReflect > 0.5 ? !gl_FrontFacing : gl_FrontFacing;
     if (!front) col = mix(uBg, vec3(0.5, 0.55, 0.7), 0.35);
@@ -145,7 +148,7 @@ const fragment = /* glsl */ `
 function Panel({ index, image, project, label, geometry, frame, reflect = false }: {
   index: number; image: string; project: string; label: string; geometry: THREE.BufferGeometry; frame: THREE.BufferGeometry; reflect?: boolean;
 }) {
-  const texture = useTexture(image);
+  const texture = useTex(image);
   const material = useRef<THREE.ShaderMaterial>(null);
   const mesh = useRef<THREE.Group>(null);
   const hover = useRef(0);
@@ -155,19 +158,17 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
   const angle = index * STEP;
 
   const uniforms = useMemo(() => {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 16;
     const img = texture.image as { width: number; height: number };
     return {
       uMap: { value: texture }, uHover: { value: 0 }, uFocus: { value: 0 }, uFacing: { value: 0 }, uVelocity: { value: 0 },
       uIntro: { value: 0 }, uTime: { value: 0 }, uIndex: { value: index }, uReflect: { value: reflect ? 1 : 0 },
-      uImageAspect: { value: img.width / img.height }, uFar: { value: 20 }, uBg: { value: BG }, uAccent: { value: ACCENT },
+      uImageAspect: { value: img.width / img.height }, uBg: { value: BG }, uAccent: { value: ACCENT },
     };
   }, [texture, index, reflect]);
 
   const frameMat = useMemo(() => new THREE.MeshPhysicalMaterial({
     color: '#ffffff', metalness: 0, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true,
-    opacity: reflect ? 0.02 : 0.1, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4,
+    opacity: 0.06, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4,
   }), [reflect]);
 
   useFrame((state, delta) => {
@@ -182,8 +183,7 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
     const intro = THREE.MathUtils.smootherstep(since, 0.15 + index * 0.07, 1.25 + index * 0.07);
     u.uHover.value = hover.current; u.uFocus.value = focus.current; u.uFacing.value = facing;
     u.uVelocity.value = scene.smoothVelocity; u.uTime.value = t; u.uIntro.value = intro;
-    u.uFar.value = state.camera.position.z + RING_RADIUS;
-    frameMat.opacity = (reflect ? 0.02 : 0.1) * intro;
+        frameMat.opacity = 0.06 * intro;
     if (mesh.current) mesh.current.position.z = RING_RADIUS + focus.current * 0.5 + hover.current * 0.12;
   });
 
@@ -193,7 +193,7 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
   return <group rotation={[0, angle, 0]}>
     <group ref={mesh} position={[0, 0, RING_RADIUS]}>
       {/* thin glass frame behind the screen */}
-      <mesh geometry={frame} material={frameMat} position={[0, 0, -0.03]} raycast={() => null} />
+      {!reflect && <mesh geometry={frame} material={frameMat} position={[0, 0, -0.03]} raycast={() => null} />}
       <mesh
         geometry={geometry}
         raycast={reflect ? () => null : undefined}
@@ -211,6 +211,52 @@ function Panel({ index, image, project, label, geometry, frame, reflect = false 
       </mesh>
     </group>
   </group>;
+}
+
+/** The average colour of an image, pushed toward a clear, mid-light tone for a glow. */
+function glowColour(image: CanvasImageSource) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 12;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(image, 0, 0, 12, 12);
+  const d = g.getImageData(0, 0, 12, 12).data;
+  let r = 0, gr = 0, b = 0, w = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    // Weight saturated pixels: they carry the brand colour, greys and whites do not.
+    const max = Math.max(d[i], d[i + 1], d[i + 2]), min = Math.min(d[i], d[i + 1], d[i + 2]);
+    const k = 0.15 + (max - min) / 255;
+    r += d[i] * k; gr += d[i + 1] * k; b += d[i + 2] * k; w += k;
+  }
+  const col = new THREE.Color(r / w / 255, gr / w / 255, b / w / 255);
+  const hsl = { h: 0, s: 0, l: 0 };
+  col.getHSL(hsl);
+  return col.setHSL(hsl.h, Math.max(hsl.s, 0.45), 0.55);
+}
+
+/** A soft light behind the front screen, tinted by whichever site is in focus. */
+function FocusGlow() {
+  const textures = useTextures(heroPanels.map(p => p.image));
+  const colours = useMemo(() => textures.map(t => glowColour(t.image as CanvasImageSource)), [textures]);
+  const material = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.18)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    const map = new THREE.CanvasTexture(c);
+    return new THREE.MeshBasicMaterial({ map, color: colours[0].clone(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  }, [colours]);
+  useFrame((_, delta) => {
+    const f = ((Math.round(-scene.ringRotation / STEP) % COUNT) + COUNT) % COUNT;
+    material.color.lerp(colours[f], 1 - Math.exp(-3 * delta));
+    material.opacity = THREE.MathUtils.damp(material.opacity, scene.revealed ? 0.55 : 0, 1.5, delta);
+  });
+  return <mesh material={material} position={[0, 0.1, RING_RADIUS - 0.9]} raycast={() => null}>
+    <planeGeometry args={[PANEL_W * 2.6, PANEL_H * 2.4]} />
+  </mesh>;
 }
 
 function FloorGlow() {
@@ -273,5 +319,6 @@ export function Ring({ motion }: { motion: boolean }) {
     <group ref={spin}>{panels(false)}</group>
     <group position={[0, FLOOR * 2, 0]} scale={[1, -1, 1]}><group ref={mirror}>{panels(true)}</group></group>
     <FloorGlow />
+    <FocusGlow />
   </group>;
 }

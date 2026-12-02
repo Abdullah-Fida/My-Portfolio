@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, PerformanceMonitor, useTexture } from '@react-three/drei';
+import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei';
+import { useTextures } from './textures';
 import * as THREE from 'three';
-import { allScreenImages, heroPanels, projectById, projects } from '../content';
+import { heroPanels, projectById, projects, tex } from '../content';
 import type { Project } from '../content';
 import { scene } from '../store';
 import { DEVICE_SET_HEIGHT, DEVICE_SET_WIDTH, DeviceSet } from './Devices';
@@ -83,8 +84,9 @@ function Stage({ selector, project, index = 0, fill = 0.72, hero = false, childr
     const g = outer.current; const i = inner.current;
     const b = box.current;
     if (!g || !i) return;
-    g.visible = b.ok;
-    if (!b.ok) return;
+    // Skip everything (draw calls included) while the stage is more than a screen away.
+    g.visible = b.ok && Math.abs(b.y - state.camera.position.y) - b.h / 2 < H * 0.9;
+    if (!g.visible) return;
     const t = state.clock.elapsedTime;
     const scale = Math.min((b.w * fill) / DEVICE_SET_WIDTH, (b.h * fill * 0.86) / DEVICE_SET_HEIGHT);
     // Where the stage sits relative to the middle of the screen: -1 below, 0 centre, +1 above.
@@ -157,8 +159,8 @@ function IconSlot({ id, kind }: { id: string; kind: IconKind }) {
   useFrame((state, delta) => {
     const b = box.current;
     if (!g.current || !spin.current) return;
-    g.current.visible = b.ok;
-    if (!b.ok) return;
+    g.current.visible = b.ok && Math.abs(b.y - state.camera.position.y) < H * 0.9;
+    if (!g.current.visible) return;
     const t = state.clock.elapsedTime;
     hover.current = THREE.MathUtils.damp(hover.current, scene.hovered === id ? 1 : 0, 6, delta);
     const scale = (Math.min(b.w, b.h) / 2.2) * (1 + hover.current * 0.08);
@@ -170,6 +172,51 @@ function IconSlot({ id, kind }: { id: string; kind: IconKind }) {
   });
   return <group ref={g} visible={false}><group ref={spin}><Icon kind={kind} /></group></group>;
 }
+
+/**
+ * Floating decor icons. Each one is anchored to a [data-decor] slot but drifts with parallax: it trails the page
+ * as you scroll (so it travels down with you for a while), turns with the scroll, and settles into place.
+ */
+function DecorIcon({ id, kind, drift = 0.2 }: { id: string; kind: IconKind; drift?: number }) {
+  const box = useAnchor(`[data-decor="${id}"]`);
+  const g = useRef<THREE.Group>(null);
+  const spin = useRef<THREE.Group>(null);
+  const appear = useRef(0);
+  const phase = useRef(Math.random() * 6);
+  useFrame((state, delta) => {
+    const b = box.current;
+    if (!g.current || !spin.current) return;
+    const camY = state.camera.position.y;
+    const dy = b.y - camY; // < 0 below the viewport centre, > 0 above
+    g.current.visible = b.ok && Math.abs(dy) < H * 1.1;
+    if (!g.current.visible) { appear.current = 0; return; }
+    const t = state.clock.elapsedTime;
+    appear.current = THREE.MathUtils.damp(appear.current, scene.revealed ? 1 : 0, 2.2, delta);
+    // Parallax: once the slot passes the centre it lags behind, i.e. it keeps moving down with the scroll.
+    // Once its slot passes the middle of the screen, the icon trails downward with the scroll (capped,
+    // so it never wanders onto neighbouring text); below the middle it sits in its slot.
+    const lag = -Math.min(Math.max(dy, 0), H * 0.3) * drift;
+    const scale = (Math.min(b.w, b.h) / 2.2) * (0.6 + 0.4 * appear.current);
+    g.current.position.set(b.x, b.y + lag + Math.sin(t * 0.9 + phase.current) * 0.06 * scale, 0.4);
+    g.current.scale.setScalar(scale);
+    // Sway with the scroll rather than spin, so flat icons never turn edge-on.
+    spin.current.rotation.y = THREE.MathUtils.damp(spin.current.rotation.y, Math.sin(scrollY * 0.0016 + phase.current) * 0.5 + scene.pointerX * 0.2, 4, delta);
+    spin.current.rotation.x = THREE.MathUtils.damp(spin.current.rotation.x, Math.sin(t * 0.5 + phase.current) * 0.15 + THREE.MathUtils.clamp(dy * 0.03, -0.2, 0.2) + scene.pointerY * 0.1, 3, delta);
+    spin.current.rotation.z = Math.sin(t * 0.4 + phase.current) * 0.08 + scene.smoothVelocity * 0.25;
+  });
+  return <group ref={g} visible={false}><group ref={spin}><Icon kind={kind} /></group></group>;
+}
+
+export const decorSlots: { id: string; kind: IconKind; drift?: number }[] = [
+  { id: 'work', kind: 'cart', drift: 0.25 },
+  { id: 'services', kind: 'bolt' },
+  { id: 'services-2', kind: 'globe', drift: 0.12 },
+  { id: 'process', kind: 'gear' },
+  { id: 'about', kind: 'chat' },
+  { id: 'about-2', kind: 'chart', drift: 0.12 },
+  { id: 'github', kind: 'code' },
+  { id: 'case', kind: 'spark', drift: 0.3 },
+];
 
 export const iconSlots: { id: string; kind: IconKind }[] = [
   { id: 'svc-0', kind: 'bag' }, { id: 'svc-1', kind: 'browser' }, { id: 'svc-2', kind: 'spark' },
@@ -191,7 +238,7 @@ function CaseStage({ id }: { id: string }) {
 
 /** A dark studio: one big soft key from above, two strip lights for crisp metal edges, a cool fill. */
 function Studio() {
-  return <Environment resolution={512} frames={1}>
+  return <Environment resolution={256} frames={1}>
     <Lightformer form="rect" intensity={3.4} position={[0, 6, 2]} rotation-x={Math.PI / 2} scale={[12, 6, 1]} />
     <Lightformer form="rect" intensity={0.5} color="#ffe9d2" position={[0, -4, 4]} rotation-x={-Math.PI / 2} scale={[12, 4, 1]} />
     <Lightformer form="rect" intensity={4} position={[-6, 1.5, 1]} rotation-y={Math.PI / 2} scale={[1.2, 8, 1]} />
@@ -202,24 +249,51 @@ function Studio() {
   </Environment>;
 }
 
-/** Loads every screen up front (the boot screen waits for it), then compiles shaders before signalling ready. */
-function Ready({ onReady }: { onReady: () => void }) {
-  useTexture([...allScreenImages, ...heroPanels.map(p => p.image)]);
+/**
+ * Loads what the first screen needs (the hero ring, or the case study's own devices), then compiles shaders
+ * before signalling ready. Every other device screen streams in behind its own Suspense boundary.
+ */
+function Ready({ urls, warm, onReady }: { urls: string[]; warm: Project; onReady: () => void }) {
+  useTextures(urls);
   const { gl, scene: root, camera } = useThree();
+  const [done, setDone] = useState(false);
+  const still = useRef({ open: { current: 1 }, power: { current: 1 }, scroll: { current: 0 } });
   useEffect(() => {
-    gl.compile(root, camera);
-    let a = 0; let b = 0;
-    a = requestAnimationFrame(() => { b = requestAnimationFrame(() => onReady()); });
-    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+    let cancelled = false;
+    // Phase 1 (gates the reveal): after one frame has placed the hero, compile only what is on screen.
+    // Phase 2 (background): three.js only compiles visible objects, and every device and icon starts
+    // hidden until it scrolls into view, which used to mean a shader-compile freeze mid-scroll. So show
+    // everything (a warm-up device set included), start a parallel compile, and put visibility back.
+    const raf = requestAnimationFrame(() => {
+      gl.compileAsync(root, camera).catch(() => undefined).then(() => {
+        if (cancelled) return;
+        requestAnimationFrame(() => requestAnimationFrame(() => onReady()));
+        const hidden: THREE.Object3D[] = [];
+        root.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+        const all = gl.compileAsync(root, camera);
+        hidden.forEach(o => { o.visible = false; });
+        all.catch(() => undefined).then(() => { if (!cancelled) setDone(true); });
+      });
+    });
+    return () => { cancelled = true; cancelAnimationFrame(raf); };
   }, [gl, root, camera, onReady]);
-  return null;
+  if (done) return null;
+  const s = still.current;
+  // Hidden: only phase 2 shows it, for the compile.
+  return <group position={[0, -1000, 0]} visible={false}>
+    <DeviceSet desktop={warm.screens.map(x => x.desktop)} mobile={warm.screens.map(x => x.mobile)} open={s.open} power={s.power} scroll={s.scroll} />
+  </group>;
 }
 
 export type Route = { page: 'home' } | { page: 'project'; id: string; next: string };
 
 export default function World({ route, onReady, paused, motion }: { route: Route; onReady: () => void; paused: boolean; motion: boolean }) {
-  const [dpr, setDpr] = useState(2);
+  const maxDpr = Math.min(2, window.devicePixelRatio || 1);
+  const [dpr, setDpr] = useState(maxDpr);
   useEffect(() => { remeasureAll(); }, [route]);
+  const first = route.page === 'home'
+    ? [...heroPanels.map(p => p.image), ...projects[0].screens.flatMap(s => [tex(s.desktop), tex(s.mobile)])]
+    : projectById(route.id)!.screens.flatMap(s => [tex(s.desktop), tex(s.mobile)]);
   return (
     <Canvas
       style={{ pointerEvents: 'none' }}
@@ -228,9 +302,10 @@ export default function World({ route, onReady, paused, motion }: { route: Route
       frameloop={paused ? 'never' : 'always'}
       dpr={[1, dpr]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      camera={{ position: [0, 0, D], fov: FOV, near: 0.1, far: 80 }}
+      // A tight near/far range keeps depth precision high, so stacked layers (glass, screen) never flicker.
+      camera={{ position: [0, 0, D], fov: FOV, near: 4, far: 48 }}
     >
-      <PerformanceMonitor onDecline={() => setDpr(1.25)} onIncline={() => setDpr(2)} />
+      <PerformanceMonitor onDecline={() => setDpr(1.25)} onIncline={() => setDpr(maxDpr)} />
       <Rig />
       <ambientLight intensity={0.35} />
       <directionalLight position={[3, 8, 6]} intensity={1.4} />
@@ -239,16 +314,18 @@ export default function World({ route, onReady, paused, motion }: { route: Route
 
       {route.page === 'home' && <>
         <HeroRing motion={motion} />
-        {projects.map(p => <Stage key={p.id} selector={`[data-stage="${p.id}"]`} project={p} />)}
+        {projects.map(p => <Suspense key={p.id} fallback={null}><Stage selector={`[data-stage="${p.id}"]`} project={p} /></Suspense>)}
         {iconSlots.map(i => <IconSlot key={i.id} {...i} />)}
+        {decorSlots.filter(d => d.id !== 'case').map(d => <DecorIcon key={d.id} {...d} />)}
       </>}
       {route.page === 'project' && <>
         <CaseStage key={route.id} id={route.id} />
-        <Stage key={`next-${route.next}`} selector={`[data-stage="${route.next}"]`} project={projectById(route.next)!} />
+        <Suspense key={`next-${route.next}`} fallback={null}><Stage selector={`[data-stage="${route.next}"]`} project={projectById(route.next)!} /></Suspense>
+        <DecorIcon id="case" kind="spark" drift={0.15} />
       </>}
 
       <IconSlot id="footer" kind="plane" />
-      <Ready onReady={onReady} />
+      <Ready urls={first} warm={route.page === 'project' ? projectById(route.id)! : projects[0]} onReady={onReady} />
     </Canvas>
   );
 }

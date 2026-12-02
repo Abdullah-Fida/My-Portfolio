@@ -22,6 +22,7 @@ export default function ProjectPage({ id, nextId, booted }: { id: string; nextId
   return <div ref={root} className="case">
     {/* Header */}
     <section className="case-head">
+      <div className="decor decor-case" data-decor="case" aria-hidden="true" />
       <Link to="/#work" className="back" data-intro><ArrowLeft size={16} /> All work</Link>
       <div className="case-chips" data-intro><span className="chip chip-accent">{categoryLabels[p.category]}</span><span className="chip">{p.status}</span></div>
       <h1 data-intro-split>{p.title}</h1>
