@@ -1,3 +1,4 @@
+import { iconHandlers } from './iconFx';
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import gsap from 'gsap';
@@ -174,7 +175,7 @@ export default function App() {
               <a className="btn btn-line" href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={16} />Message me on LinkedIn</a>
             </div>
           </div>
-          <div className="icon-slot icon-slot-footer" data-icon="footer" aria-hidden="true" />
+          <div className="icon-slot icon-slot-footer" data-icon="footer" {...iconHandlers('footer')} aria-hidden="true" />
         </section>
 
         <div className="footer-grid">

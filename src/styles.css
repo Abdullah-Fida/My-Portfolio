@@ -87,13 +87,14 @@ main, .footer { position: relative; z-index: 1; }
 .link:hover { color: var(--accent); background-size: 0% 1px; background-position: 100% 100%; }
 .label { font-size: 13px; font-weight: 500; color: var(--muted); }
 
-/* Header */
+/* Header. No backdrop-filter anywhere over the 3D layer: blurring a live WebGL canvas every frame
+   is what made scrolling up (when the header slides back in) hitch. Solid translucent fills instead. */
 .site-header { position: fixed; inset: 0 0 auto; z-index: 60; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; padding: 14px var(--pad); transition: transform .7s var(--ease), background .4s, border-color .4s; border-bottom: 1px solid transparent; }
 .site-header.is-hidden { transform: translateY(-110%); }
-.site-header.is-scrolled { background: rgba(10, 10, 12, .72); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); border-color: var(--line); }
+.site-header.is-scrolled { background: rgba(10, 10, 12, .92); border-color: var(--line); }
 .logo { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; letter-spacing: -0.015em; }
 .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-.nav { display: flex; gap: 6px; padding: 5px; border-radius: 99px; background: rgba(20,20,23,.7); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.nav { display: flex; gap: 6px; padding: 5px; border-radius: 99px; background: rgba(20,20,23,.94); border: 1px solid var(--line); }
 .nav a { padding: 7px 16px; border-radius: 99px; font-size: 14.5px; color: var(--muted); transition: color .3s, background .3s; }
 .nav a:hover { color: var(--text); background: var(--soft); }
 .header-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
@@ -145,7 +146,7 @@ main, .footer { position: relative; z-index: 1; }
 .card-featured .card-stage { aspect-ratio: 16 / 8; }
 .card:hover .card-stage { transform: translateY(-4px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 40px 80px -40px rgba(91,124,255,.35); }
 .card-stage::before { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 30%, rgba(255,255,255,.07), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.02), transparent 40%); }
-.card-note, .card-outcome { position: absolute; z-index: 1; top: 18px; padding: 6px 12px; border-radius: 99px; background: rgba(10,10,12,.6); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.card-note, .card-outcome { position: absolute; z-index: 1; top: 18px; padding: 6px 12px; border-radius: 99px; background: rgba(10,10,12,.82); border: 1px solid var(--line); font-size: 12.5px; font-weight: 500; color: var(--text-2); }
 .card-note { left: 18px; }
 .card-outcome { right: 18px; }
 .card-outcome strong { color: var(--accent); font-weight: 700; }
@@ -164,7 +165,10 @@ main, .footer { position: relative; z-index: 1; }
 
 /* Floating 3D decor icons (rendered in the 3D layer; these slots only reserve the space) */
 .section-head, .section-head-row, .case-head, .github-intro { position: relative; }
-.decor { position: absolute; width: 150px; height: 150px; pointer-events: none; }
+.decor { position: absolute; width: 150px; height: 150px; }
+/* 3D icons are interactive: hover to lift, click to spin, drag to turn. */
+.decor, .icon-slot { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.decor.is-grabbing, .icon-slot.is-grabbing { cursor: grabbing; }
 .decor-work { left: 40%; bottom: 10px; width: 140px; height: 140px; }
 .decor-services { right: 3%; top: -40px; width: 150px; height: 150px; }
 .decor-services-2 { right: 21%; top: 10px; width: 110px; height: 110px; }
@@ -283,7 +287,12 @@ main, .footer { position: relative; z-index: 1; }
 .shot-view { overflow: hidden; aspect-ratio: 16 / 10; }
 .shot-mobile .shot-view { aspect-ratio: 390 / 844; }
 /* Full-page captures: the page scrolls down inside its frame on hover. */
-.shot-view img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: object-position 6s cubic-bezier(.45, 0, .2, 1); }
+.shot-pic { position: relative; display: block; width: 100%; height: 100%; background: linear-gradient(100deg, #17171b 30%, #202026 50%, #17171b 70%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
+.shot-pic img { opacity: 0; transition: opacity .5s ease, object-position 6s cubic-bezier(.45, 0, .2, 1); }
+.shot-pic.is-loaded { animation: none; background: #141417; }
+.shot-pic.is-loaded img { opacity: 1; }
+@keyframes shimmer { to { background-position: -300% 0; } }
+.shot-view img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .shots:hover .shot-view img { object-position: 50% 100%; }
 .shot-bar { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .shot-bar i { width: 10px; height: 10px; border-radius: 50%; background: #2a2a31; }
@@ -308,6 +317,7 @@ main, .footer { position: relative; z-index: 1; }
 .preview-viewport { position: relative; border-radius: 14px; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
 .preview-viewport.desktop { aspect-ratio: 16 / 10; }
 .preview-viewport.mobile { width: min(320px, 100%); aspect-ratio: 390 / 844; margin: 0 auto; border-radius: 30px; box-shadow: 0 0 0 7px var(--ink); max-height: 66vh; box-shadow: 0 0 0 7px #1d1d22; }
+.preview-viewport .shot-pic { position: absolute; inset: 0; }
 .preview-viewport img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .preview-iframe-wrap { position: absolute; inset: 0; }
 .preview-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }

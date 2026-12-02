@@ -1,6 +1,8 @@
+import { iconHandlers } from '../iconFx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import LiveProjectPreview from '../LiveProjectPreview';
+import Shot from '../Shot';
 import { AutomationDemo, GymDemo } from '../Modals';
 import { categoryLabels, projectById } from '../content';
 import { Link } from '../router';
@@ -22,7 +24,7 @@ export default function ProjectPage({ id, nextId, booted }: { id: string; nextId
   return <div ref={root} className="case">
     {/* Header */}
     <section className="case-head">
-      <div className="decor decor-case" data-decor="case" aria-hidden="true" />
+      <div className="decor decor-case" data-decor="case" {...iconHandlers('case')} aria-hidden="true" />
       <Link to="/#work" className="back" data-intro><ArrowLeft size={16} /> All work</Link>
       <div className="case-chips" data-intro><span className="chip chip-accent">{categoryLabels[p.category]}</span><span className="chip">{p.status}</span></div>
       <h1 data-intro-split>{p.title}</h1>
@@ -70,8 +72,8 @@ export default function ProjectPage({ id, nextId, booted }: { id: string; nextId
     <section className="case-section">
       <div className="section-head"><p className="eyebrow" data-reveal>{p.illustrative ? 'Interface illustration' : 'Screens'}</p><h2 data-split>{p.illustrative ? 'How it works on screen' : 'Desktop and mobile'}</h2></div>
       {p.screens.map(s => <div className="shots" key={s.desktop} data-reveal>
-        <figure className="shot-desktop"><span className="shot-bar"><i /><i /><i />{s.label && <em>{s.label}</em>}{!p.illustrative && <small>Hover to scroll</small>}</span><div className="shot-view"><img src={s.desktop} alt={`${p.title} ${s.label ?? ''} on desktop`} loading="lazy" decoding="async" /></div></figure>
-        <figure className="shot-mobile"><div className="shot-view"><img src={s.mobile} alt={`${p.title} ${s.label ?? ''} on mobile`} loading="lazy" decoding="async" /></div></figure>
+        <figure className="shot-desktop"><span className="shot-bar"><i /><i /><i />{s.label && <em>{s.label}</em>}{!p.illustrative && <small>Hover to scroll</small>}</span><div className="shot-view"><Shot src={s.desktop} alt={`${p.title} ${s.label ?? ''} on desktop`} sizes="(max-width: 860px) 92vw, 900px" /></div></figure>
+        <figure className="shot-mobile"><div className="shot-view"><Shot src={s.mobile} alt={`${p.title} ${s.label ?? ''} on mobile`} sizes="(max-width: 860px) 260px, 290px" /></div></figure>
       </div>)}
     </section>
 

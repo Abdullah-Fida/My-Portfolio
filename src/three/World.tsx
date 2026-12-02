@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { heroPanels, projectById, projects, tex } from '../content';
 import type { Project } from '../content';
 import { scene } from '../store';
+import { fxFor } from '../iconFx';
 import { DEVICE_SET_HEIGHT, DEVICE_SET_WIDTH, DeviceSet } from './Devices';
 import { Icon } from './Icons';
 import type { IconKind } from './Icons';
@@ -149,6 +150,40 @@ function HeroRing({ motion }: { motion: boolean }) {
   return <group ref={g} visible={false}><Ring motion={motion} /></group>;
 }
 
+/**
+ * Pointer reactions layered on an icon's idle motion: hover lifts it and turns it toward the cursor,
+ * a click plays a springy full spin with a hop, and a drag turns it freely before it springs back.
+ */
+function Interactive({ id, children }: { id: string; children: ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const st = useRef({ seen: 0, k: 1, rotY: 0, rotX: 0, hover: 0, wasDragging: false });
+  useFrame((_, delta) => {
+    const o = g.current;
+    if (!o) return;
+    const fx = fxFor(id);
+    const s = st.current;
+    s.hover = THREE.MathUtils.damp(s.hover, fx.over || fx.dragging ? 1 : 0, 8, delta);
+    if (fx.kick !== s.seen) { s.seen = fx.kick; s.k = 0; }
+    s.k = Math.min(1, s.k + delta / 0.95);
+    const ease = 1 - Math.pow(1 - s.k, 3);
+    if (fx.dragging) {
+      s.rotY += fx.dragX * 0.012; s.rotX = THREE.MathUtils.clamp(s.rotX + fx.dragY * 0.012, -1.2, 1.2);
+      fx.dragX = fx.dragY = 0;
+    } else {
+      if (s.wasDragging) s.rotY = Math.atan2(Math.sin(s.rotY), Math.cos(s.rotY)); // unwind whole turns
+      s.rotY = THREE.MathUtils.damp(s.rotY, 0, 3, delta);
+      s.rotX = THREE.MathUtils.damp(s.rotX, 0, 3, delta);
+    }
+    s.wasDragging = fx.dragging;
+    const bump = Math.sin(Math.PI * s.k);
+    o.rotation.y = s.rotY + ease * Math.PI * 2 + fx.px * 0.55 * s.hover;
+    o.rotation.x = s.rotX + fx.py * 0.4 * s.hover;
+    o.position.y = bump * 0.35;
+    o.scale.setScalar(1 + s.hover * 0.14 + bump * 0.1);
+  });
+  return <group ref={g}>{children}</group>;
+}
+
 /** A 3D icon sitting in a DOM slot, turning slowly; spins up while its card is hovered. */
 function IconSlot({ id, kind }: { id: string; kind: IconKind }) {
   const box = useAnchor(`[data-icon="${id}"]`);
@@ -170,7 +205,7 @@ function IconSlot({ id, kind }: { id: string; kind: IconKind }) {
     spin.current.rotation.y = hover.current > 0.02 ? spin.current.rotation.y + delta * 3.2 * hover.current : THREE.MathUtils.damp(spin.current.rotation.y % (Math.PI * 2), sway, 2.5, delta);
     spin.current.rotation.x = THREE.MathUtils.damp(spin.current.rotation.x, Math.sin(t * 0.7 + phase.current) * 0.18 + scene.pointerY * 0.15, 3, delta);
   });
-  return <group ref={g} visible={false}><group ref={spin}><Icon kind={kind} /></group></group>;
+  return <group ref={g} visible={false}><group ref={spin}><Interactive id={id}><Icon kind={kind} /></Interactive></group></group>;
 }
 
 /**
@@ -204,7 +239,7 @@ function DecorIcon({ id, kind, drift = 0.2 }: { id: string; kind: IconKind; drif
     spin.current.rotation.x = THREE.MathUtils.damp(spin.current.rotation.x, Math.sin(t * 0.5 + phase.current) * 0.15 + THREE.MathUtils.clamp(dy * 0.03, -0.2, 0.2) + scene.pointerY * 0.1, 3, delta);
     spin.current.rotation.z = Math.sin(t * 0.4 + phase.current) * 0.08 + scene.smoothVelocity * 0.25;
   });
-  return <group ref={g} visible={false}><group ref={spin}><Icon kind={kind} /></group></group>;
+  return <group ref={g} visible={false}><group ref={spin}><Interactive id={id}><Icon kind={kind} /></Interactive></group></group>;
 }
 
 export const decorSlots: { id: string; kind: IconKind; drift?: number }[] = [
@@ -272,7 +307,27 @@ function Ready({ urls, warm, onReady }: { urls: string[]; warm: Project; onReady
         root.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
         const all = gl.compileAsync(root, camera);
         hidden.forEach(o => { o.visible = false; });
-        all.catch(() => undefined).then(() => { if (!cancelled) setDone(true); });
+        all.catch(() => undefined).then(() => {
+          if (cancelled) return;
+          // Phase 3: on Mac (ANGLE/Metal) the GPU pipeline for each shader is only finished on its first real
+          // draw, which was the stutter the first time each section scrolled into view. Queue one mesh per
+          // shader program; <Warmup> draws them one per frame, so the cost is spread out, not one long freeze.
+          const seen = new Set<unknown>();
+          root.traverse(o => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            for (const mat of mats) {
+              const program = (gl.properties.get(mat) as { currentProgram?: unknown }).currentProgram;
+              const key = `${String(program ?? mat.uuid)}|${(m as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''}`;
+              if (!program || seen.has(program) && seen.has(key)) continue;
+              seen.add(program); seen.add(key);
+              warmQueue.push(m);
+              break;
+            }
+          });
+          setDone(true);
+        });
       });
     });
     return () => { cancelled = true; cancelAnimationFrame(raf); };
@@ -283,6 +338,36 @@ function Ready({ urls, warm, onReady }: { urls: string[]; warm: Project; onReady
   return <group position={[0, -1000, 0]} visible={false}>
     <DeviceSet desktop={warm.screens.map(x => x.desktop)} mobile={warm.screens.map(x => x.mobile)} open={s.open} power={s.power} scroll={s.scroll} />
   </group>;
+}
+
+/** Meshes waiting for their first real draw (one per shader program), filled by <Ready>. */
+const warmQueue: THREE.Mesh[] = [];
+const WARM_LAYER = 7;
+
+/**
+ * Draws one queued mesh per frame on its own layer (with the lights), before the normal render clears and
+ * redraws the canvas, so nothing extra is ever seen. Each frame stays short instead of one long freeze.
+ */
+function Warmup() {
+  const { gl, scene: root, camera } = useThree();
+  useEffect(() => { root.traverse(o => { if ((o as THREE.Light).isLight) o.layers.enable(WARM_LAYER); }); }, [root]);
+  useFrame(() => {
+    const m = warmQueue.shift();
+    if (!m || !m.parent) return;
+    const hidden: THREE.Object3D[] = [];
+    for (let o: THREE.Object3D | null = m; o; o = o.parent) if (!o.visible) { hidden.push(o); o.visible = true; }
+    const culled = m.frustumCulled;
+    m.frustumCulled = false;
+    m.layers.enable(WARM_LAYER);
+    const mask = camera.layers.mask;
+    camera.layers.set(WARM_LAYER);
+    gl.render(root, camera);
+    camera.layers.mask = mask;
+    m.layers.disable(WARM_LAYER);
+    m.frustumCulled = culled;
+    hidden.forEach(o => { o.visible = false; });
+  });
+  return null;
 }
 
 export type Route = { page: 'home' } | { page: 'project'; id: string; next: string };
@@ -299,6 +384,8 @@ export default function World({ route, onReady, paused, motion }: { route: Route
       style={{ pointerEvents: 'none' }}
       eventSource={document.getElementById('root')!}
       eventPrefix="client"
+      // In production, skip three's per-shader error check: it forces a GPU sync the first time each shader is used.
+      onCreated={({ gl }) => { gl.debug.checkShaderErrors = !import.meta.env.PROD; }}
       frameloop={paused ? 'never' : 'always'}
       dpr={[1, dpr]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
@@ -319,13 +406,15 @@ export default function World({ route, onReady, paused, motion }: { route: Route
         {decorSlots.filter(d => d.id !== 'case').map(d => <DecorIcon key={d.id} {...d} />)}
       </>}
       {route.page === 'project' && <>
-        <CaseStage key={route.id} id={route.id} />
+        <Suspense key={route.id} fallback={null}><CaseStage id={route.id} /></Suspense>
         <Suspense key={`next-${route.next}`} fallback={null}><Stage selector={`[data-stage="${route.next}"]`} project={projectById(route.next)!} /></Suspense>
         <DecorIcon id="case" kind="spark" drift={0.15} />
       </>}
 
       <IconSlot id="footer" kind="plane" />
-      <Ready urls={first} warm={route.page === 'project' ? projectById(route.id)! : projects[0]} onReady={onReady} />
+      {/* Own boundary: a route's images loading never blanks the rest of the 3D layer. */}
+      <Warmup />
+      <Suspense fallback={null}><Ready urls={first} warm={route.page === 'project' ? projectById(route.id)! : projects[0]} onReady={onReady} /></Suspense>
     </Canvas>
   );
 }

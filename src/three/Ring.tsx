@@ -109,13 +109,14 @@ const fragment = /* glsl */ `
       // Cover-fit; tall full-page captures show their top (what a visitor lands on).
       if (uImageAspect > planeAspect) uv.x *= planeAspect / uImageAspect;
       else { float f = uImageAspect / planeAspect; uv.y = uv.y * f + 0.5 - 0.5 * f; }
-      col = texture2D(uMap, uv + 0.5).rgb;
+      // Slight negative LOD bias: picks the sharper mip level, so text on the screens stays crisp.
+      col = texture2D(uMap, uv + 0.5, -0.6).rgb;
     }
 
     // Fit bright sites into the dark theme: ease the brightest whites, more so on screens off to the side.
     float lit = max(uHover, uFocus);
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col *= 1.0 - smoothstep(0.72, 1.0, luma) * mix(0.16, 0.07, lit);
+    col *= 1.0 - smoothstep(0.72, 1.0, luma) * 0.16 * (1.0 - lit); // the front screen shows exactly as captured
 
     // Side screens recede into the dark background.
     float side = 1.0 - smoothstep(-0.3, 1.0, uFacing);

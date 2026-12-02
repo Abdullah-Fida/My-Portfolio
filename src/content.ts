@@ -248,19 +248,31 @@ export const projectById = (id: string) => projects.find(p => p.id === id);
  * that is already more than a device screen ever covers on a display, and keeps video memory sane.
  * The full-resolution files are used where images are shown in the page itself.
  */
-export const tex = (src: string) => src.replace('/assets/previews/', '/assets/previews/tex/');
+export const tex = (src: string) => src.startsWith('/assets/previews/') ? src.replace('/assets/previews/', '/assets/previews/tex/').replace(/\.jpg$/, '.webp') : src;
+
+/**
+ * Page-sized WebP versions of a capture for <picture>/srcset (desktop: 1024 and 2048 wide; phone: 512 and 1024).
+ * Returns null for images without them (the interface illustrations), which are small JPEGs anyway.
+ */
+export function webSources(src: string) {
+  const m = src.match(/^\/assets\/previews\/([\w-]+)-(desktop|mobile)\.jpg$/);
+  if (!m) return null;
+  const base = `/assets/previews/web/${m[1]}-${m[2]}`;
+  const [a, b] = m[2] === 'desktop' ? [1024, 2048] : [512, 1024];
+  return `${base}-${a}.webp ${a}w, ${base}-${b}.webp ${b}w`;
+}
 
 
 /** Screens on the hero ring (sharp 2048×1280 crops of each page's first screen). Each one opens its project. */
 export const heroPanels: { image: string; project: string; label: string }[] = [
-  { image: '/assets/previews/ring/tcg-nl.jpg', project: 'the-tcg-plug', label: 'The TCG Plug' },
-  { image: '/assets/previews/ring/everhandy.jpg', project: 'everhandy', label: 'Everhandy' },
-  { image: '/assets/previews/ring/zonyx.jpg', project: 'zonyx', label: 'Zonyx Auto Insurance' },
-  { image: '/assets/previews/ring/wovenaa.jpg', project: 'wovenaa', label: 'Wovenaa' },
-  { image: '/assets/previews/ring/pressvane.jpg', project: 'pressvane', label: 'PressVane' },
-  { image: '/assets/previews/ring/ikonnect.jpg', project: 'ikonnect', label: 'Ikonnect Service' },
-  { image: '/assets/previews/ring/ahsantechlink.jpg', project: 'ahsantechlink', label: 'Ahsan Techlink' },
-  { image: '/assets/previews/ring/tcg-shop.jpg', project: 'the-tcg-plug', label: 'The TCG Plug · Live shop' },
+  { image: '/assets/previews/ring/tcg-nl.webp', project: 'the-tcg-plug', label: 'The TCG Plug' },
+  { image: '/assets/previews/ring/everhandy.webp', project: 'everhandy', label: 'Everhandy' },
+  { image: '/assets/previews/ring/zonyx.webp', project: 'zonyx', label: 'Zonyx Auto Insurance' },
+  { image: '/assets/previews/ring/wovenaa.webp', project: 'wovenaa', label: 'Wovenaa' },
+  { image: '/assets/previews/ring/pressvane.webp', project: 'pressvane', label: 'PressVane' },
+  { image: '/assets/previews/ring/ikonnect.webp', project: 'ikonnect', label: 'Ikonnect Service' },
+  { image: '/assets/previews/ring/ahsantechlink.webp', project: 'ahsantechlink', label: 'Ahsan Techlink' },
+  { image: '/assets/previews/ring/tcg-shop.webp', project: 'the-tcg-plug', label: 'The TCG Plug · Live shop' },
 ];
 
 export const services = [

@@ -139,7 +139,6 @@ const shared = (() => {
   const padEdge = new THREE.MeshStandardMaterial({ color: '#141417', metalness: 0.6, roughness: 0.5 });
   const titanium = new THREE.MeshPhysicalMaterial({ color: '#45464b', metalness: 1, roughness: 0.3, roughnessMap: grain, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.7 });
   const hinge = new THREE.MeshStandardMaterial({ color: '#0e0e10', metalness: 0.7, roughness: 0.45 });
-  const lens = new THREE.MeshPhysicalMaterial({ color: '#141a33', metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: 2.4 });
   const port = new THREE.MeshStandardMaterial({ color: '#030304', metalness: 0.2, roughness: 0.9 });
   const logoDot = new THREE.MeshStandardMaterial({ color: '#5b7cff', emissive: '#3d5cff', emissiveIntensity: 0.9, metalness: 0.2, roughness: 0.3 });
 
@@ -159,9 +158,6 @@ const shared = (() => {
   // Light from the display falling on the deck.
   const glow = new THREE.MeshBasicMaterial({ map: radial([[0, 'rgba(255,255,255,0.5)'], [0.6, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 });
 
-  const pill = new THREE.Shape();
-  pill.absarc(-0.07, 0, 0.032, Math.PI / 2, Math.PI * 1.5, false);
-  pill.absarc(0.07, 0, 0.032, -Math.PI / 2, Math.PI / 2, false);
 
   // Thumb scoop at the front edge.
   const scoop = new THREE.Shape();
@@ -205,7 +201,7 @@ const shared = (() => {
   }
 
   return {
-    shell, chamfer, well, keycap, glassBlack, trackpad, padEdge, titanium, hinge, lens, grille, shadow, glow, keyMatrices, rowsDepth, port, logoDot,
+    shell, chamfer, well, keycap, glassBlack, trackpad, padEdge, titanium, hinge, grille, shadow, glow, keyMatrices, rowsDepth, port, logoDot,
     portC: new RoundedBoxGeometry(0.004, 0.022, 0.06, 2, 0.0015),
     portMag: new RoundedBoxGeometry(0.004, 0.018, 0.1, 2, 0.0015),
     portHdmi: new RoundedBoxGeometry(0.004, 0.026, 0.1, 2, 0.002),
@@ -223,14 +219,11 @@ const shared = (() => {
     lid: new RoundedBoxGeometry(LAPTOP_W, LID_H, LID_T, 10, 0.016),
     lidChamfer: new RoundedBoxGeometry(LAPTOP_W - 0.004, LID_H - 0.004, 0.003, 6, 0.0014),
     glassFront: new RoundedBoxGeometry(LAPTOP_W - 0.03, LID_H - 0.03, 0.003, 6, 0.0014),
-    notch: new RoundedBoxGeometry(0.36, 0.075, 0.002, 4, 0.0009),
     hingeBar: new THREE.CylinderGeometry(0.03, 0.03, LAPTOP_W - 0.72, 32),
     phone: new RoundedBoxGeometry(PHONE_W, PHONE_H, PHONE_T, 10, 0.042),
     phoneGlass: new RoundedBoxGeometry(PHONE_W - 0.025, PHONE_H - 0.025, 0.006, 8, 0.003),
     button: new RoundedBoxGeometry(0.02, 0.2, 0.03, 3, 0.008),
-    island: new THREE.ShapeGeometry(pill, 16),
     scoop: new THREE.ShapeGeometry(scoop, 24),
-    dot: new THREE.CircleGeometry(0.011, 24),
     plane: new THREE.PlaneGeometry(1, 1),
   };
 })();
@@ -261,6 +254,7 @@ const screenFragment = /* glsl */ `
   uniform float uScroll;
   uniform vec2 uSize;
   uniform float uRadius;
+  uniform float uCutout; // 1 = laptop notch with camera, 2 = phone camera island
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vView;
@@ -300,6 +294,19 @@ const screenFragment = /* glsl */ `
     }
     col = mix(vec3(0.01), col, uOn);
 
+    // Notch / camera island, drawn in the screen itself so it can never be hidden by depth sorting.
+    if (uCutout > 0.5) {
+      float top = uSize.y * 0.5;
+      float cut; vec2 cam;
+      if (uCutout < 1.5) { cut = roundBox(p - vec2(0.0, top), vec2(0.17, 0.062), 0.03); cam = vec2(0.0, top - 0.03); }
+      else { cut = roundBox(p - vec2(0.0, top - 0.075), vec2(0.095, 0.031), 0.031); cam = vec2(0.05, top - 0.075); }
+      float inCut = 1.0 - smoothstep(-0.0015, 0.0015, cut);
+      col = mix(col, vec3(0.008), inCut);
+      float lensR = uCutout < 1.5 ? 0.011 : 0.016;
+      float lens = 1.0 - smoothstep(lensR - 0.002, lensR, length(p - cam));
+      col = mix(col, vec3(0.05, 0.07, 0.14) + 0.25 * (1.0 - smoothstep(0.0, lensR * 0.5, length(p - cam - vec2(-0.003, 0.003)))), lens * inCut);
+    }
+
     // Glass: reflect a studio (soft top light + one vertical softbox) by the view direction.
     vec3 r = reflect(-normalize(vView), normalize(vNormal));
     float top = smoothstep(0.35, 0.95, r.y);
@@ -337,7 +344,7 @@ function queueUpload(gl: THREE.WebGLRenderer, t: THREE.Texture) {
   setTimeout(step, 0);
 }
 
-function useScreen(urls: string[], index: number, size: [number, number], radius: number, scroll: { current: number }) {
+function useScreen(urls: string[], index: number, size: [number, number], radius: number, scroll: { current: number }, cutout: 0 | 1 | 2) {
   const textures = useTextures(urls.map(tex));
   // Upload to the GPU in the background, before the device first scrolls into view.
   const gl = useThree(s => s.gl);
@@ -348,13 +355,13 @@ function useScreen(urls: string[], index: number, size: [number, number], radius
     uniforms: {
       uA: { value: textures[0] }, uB: { value: textures[0] }, uMix: { value: 1 }, uOn: { value: 0 }, uScroll: { value: 0 },
       uFracA: { value: visibleFraction(textures[0], size) }, uFracB: { value: visibleFraction(textures[0], size) },
-      uSize: { value: new THREE.Vector2(...size) }, uRadius: { value: radius },
+      uSize: { value: new THREE.Vector2(...size) }, uRadius: { value: radius }, uCutout: { value: cutout },
     },
     // Opaque: rounded corners are discarded in the shader, and a polygon offset keeps the screen
     // in front of the black glass under it, so it can never z-fight (flicker).
     transparent: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-  }), [textures, size, radius]);
+  }), [textures, size, radius, cutout]);
   const state = useRef({ current: 0, mix: 1 });
   useFrame((_, delta) => {
     const st = state.current;
@@ -392,7 +399,7 @@ function Keys() {
 export function Laptop({ screens, index = 0, open, power, scroll }: { screens: string[]; index?: number; open: { current: number }; power: { current: number }; scroll: { current: number } }) {
   const lid = useRef<THREE.Group>(null);
   const glow = useMemo(() => shared.glow.clone(), []);
-  const mat = useScreen(screens, index, [SCREEN_W, SCREEN_H], 0.045, scroll);
+  const mat = useScreen(screens, index, [SCREEN_W, SCREEN_H], 0.045, scroll, 1);
   useFrame(() => {
     if (lid.current) lid.current.rotation.x = THREE.MathUtils.lerp(Math.PI / 2 - 0.02, -0.28, open.current);
     mat.uniforms.uOn.value = power.current;
@@ -432,8 +439,6 @@ export function Laptop({ screens, index = 0, open, power, scroll }: { screens: s
       <mesh geometry={shared.lidChamfer} material={shared.chamfer} position={[0, LID_H / 2, 0.0008]} />
       <mesh geometry={shared.glassFront} material={shared.glassBlack} position={[0, LID_H / 2, 0.0024]} />
       <mesh geometry={shared.plane} material={mat} position={[0, screenY, 0.006]} scale={[SCREEN_W, SCREEN_H, 1]} />
-      <mesh geometry={shared.notch} material={shared.glassBlack} position={[0, BEZEL_BOTTOM + SCREEN_H - 0.024, 0.0072]} />
-      <mesh geometry={shared.dot} material={shared.lens} position={[0, BEZEL_BOTTOM + SCREEN_H - 0.006, 0.0092]} />
       {/* polished logo on the back of the lid */}
       <group position={[0, LID_H / 2, -LID_T - 0.0012]} rotation={[0, Math.PI, 0]}>
         <mesh geometry={shared.logoRing} material={shared.chamfer} />
@@ -445,14 +450,13 @@ export function Laptop({ screens, index = 0, open, power, scroll }: { screens: s
 }
 
 export function Phone({ screens, index = 0, power, scroll }: { screens: string[]; index?: number; power: { current: number }; scroll: { current: number } }) {
-  const mat = useScreen(screens, index, [PHONE_SCREEN_W, PHONE_SCREEN_H], 0.12, scroll);
+  const mat = useScreen(screens, index, [PHONE_SCREEN_W, PHONE_SCREEN_H], 0.12, scroll, 2);
   useFrame(() => { mat.uniforms.uOn.value = power.current; });
   return <group>
     <group position={[0, PHONE_H / 2, 0]}>
       <mesh geometry={shared.phone} material={shared.titanium} />
       <mesh geometry={shared.phoneGlass} material={shared.glassBlack} position={[0, 0, PHONE_T / 2]} />
       <mesh geometry={shared.plane} material={mat} position={[0, 0, PHONE_T / 2 + 0.005]} scale={[PHONE_SCREEN_W, PHONE_SCREEN_H, 1]} />
-      <mesh geometry={shared.island} material={shared.glassBlack} position={[0, PHONE_SCREEN_H / 2 - 0.075, PHONE_T / 2 + 0.007]} scale={[1.2, 1.2, 1]} />
       {/* side buttons */}
       <mesh geometry={shared.button} material={shared.titanium} position={[PHONE_W / 2 + 0.008, 0.38, 0]} />
       <mesh geometry={shared.button} material={shared.titanium} position={[-PHONE_W / 2 - 0.008, 0.48, 0]} scale={[1, 0.6, 1]} />
