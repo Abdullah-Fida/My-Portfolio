@@ -4,9 +4,16 @@ export const scene = {
   smoothVelocity: 0,
   pointerX: 0, // -1 … 1
   pointerY: 0,
-  hovered: null as string | null, // project card under the pointer
+  hovered: null as string | null, // project card or icon slot under the pointer
   caseScreen: 0, // which screen set the case-study devices show
   revealed: false, // set when the page reveals; 3D intros start from this moment
+  // Hero ring
+  ringRotation: 0,
+  ringTarget: 0,
+  dragging: false,
+  dragDelta: 0,
+  nudge: 0, // -1 / +1 from the prev/next buttons
+  ringHover: false,
 };
 
 type Listener<T> = (value: T) => void;
@@ -18,7 +25,12 @@ function channel<T>() {
   };
 }
 
-/** Index into heroProjects of the project currently on the hero devices. */
-const heroChannel = channel<number>();
-export const setHeroIndex = heroChannel.emit;
-export const onHeroIndex = heroChannel.on;
+/** Index into heroPanels of the screen at the front of the ring. */
+const focus = channel<number>();
+export const setRingFocus = focus.emit;
+export const onRingFocus = focus.on;
+
+/** Label of the ring screen under the pointer (null when none). */
+const hover = channel<string | null>();
+export const setRingHover = hover.emit;
+export const onRingHover = hover.on;

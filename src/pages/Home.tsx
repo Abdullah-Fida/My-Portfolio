@@ -1,23 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Github, Linkedin } from '../BrandIcons';
 import GitHubActivity from '../GitHubActivity';
-import { categoryLabels, heroProjects, process, profile, projectById, projects, services } from '../content';
+import { categoryLabels, heroPanels, process, profile, projectById, projects, services } from '../content';
 import type { Category, Project } from '../content';
 import { Link } from '../router';
 import { useReveals } from '../reveal';
-import { onHeroIndex, scene } from '../store';
+import { onRingFocus, onRingHover, scene } from '../store';
 import activity from '../data/github-activity.json';
 
-function HeroCaption() {
+function HeroBar() {
   const [i, setI] = useState(0);
-  useEffect(() => onHeroIndex(setI), []);
-  const p = projectById(heroProjects[i])!;
-  return <div className="hero-caption" data-intro>
-    <div className="hero-dots" aria-hidden="true">{heroProjects.map((id, k) => <i key={id} className={k === i ? 'on' : ''} />)}</div>
-    <span className="hero-caption-label">On screen</span>
-    <Link to={`/work/${p.id}`} className="hero-caption-title" key={p.id}>{p.title} <ArrowRight size={15} /></Link>
+  const [hovered, setHovered] = useState<string | null>(null);
+  useEffect(() => onRingFocus(setI), []);
+  useEffect(() => onRingHover(setHovered), []);
+  const panel = heroPanels[i];
+  const p = projectById(panel.project)!;
+  return <div className="hero-bar" data-intro>
+    <div className="hero-now">
+      <span className="hero-now-label">{hovered ? 'Click to open' : `Now showing · ${String(i + 1).padStart(2, '0')} / ${String(heroPanels.length).padStart(2, '0')}`}</span>
+      <Link to={`/work/${p.id}`} className="hero-now-title" key={hovered ?? panel.label}>{hovered ?? panel.label} <ArrowUpRight size={18} /></Link>
+    </div>
+    <div className="hero-dots" aria-hidden="true">{heroPanels.map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>
+    <div className="hero-arrows">
+      <span className="chip">{categoryLabels[p.category]}</span>
+      <button onClick={() => { scene.nudge = -1; }} aria-label="Previous project"><ArrowLeft size={17} /></button>
+      <button onClick={() => { scene.nudge = 1; }} aria-label="Next project"><ArrowRight size={17} /></button>
+    </div>
   </div>;
+}
+
+/** Drag the hero stage to spin the ring. */
+function useRingDrag() {
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      scene.dragging = true;
+      let last = e.clientX;
+      const el = e.currentTarget;
+      el.classList.add('is-dragging');
+      const move = (ev: PointerEvent) => { scene.dragDelta += ev.clientX - last; last = ev.clientX; };
+      const up = () => { scene.dragging = false; el.classList.remove('is-dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+    },
+  };
 }
 
 export function ProjectCard({ project, featured = false }: { project: Project; featured?: boolean }) {
@@ -45,21 +71,22 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
   const [filter, setFilter] = useState<Category>('all');
   useReveals(root, booted, 'home');
   const list = projects.filter(p => filter === 'all' || p.category === filter);
+  const drag = useRingDrag();
 
   return <div ref={root}>
     {/* Hero */}
     <section className="hero" aria-labelledby="hero-title">
+      {/* The 3D ring of project screens sits on top; the headline reads underneath it. */}
+      <div className="hero-stage" aria-label="Rotating gallery of project screens. Drag to rotate, click a screen to open it." role="img" {...drag} />
       <div className="hero-copy">
-        <span className="pill" data-intro><i className="pill-dot" />Shopify · Web apps · AI automation</span>
+        <span className="pill" data-intro><i className="pill-dot" />Abdullah Fida · Shopify & full-stack developer</span>
         <h1 id="hero-title" data-intro-split>I build stores, websites and the automation behind them.</h1>
-        <p className="hero-sub" data-intro>Hi, I'm Abdullah. I build and run Shopify stores, develop custom web apps, and set up AI agents that keep working after hours.</p>
         <div className="hero-actions" data-intro>
           <a className="btn btn-dark" href="/#work" onClick={e => { e.preventDefault(); document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' }); }}>See the work</a>
           <button className="btn btn-line" onClick={onContact}>Start a project</button>
         </div>
       </div>
-      <div className="hero-stage" aria-hidden="true" />
-      <HeroCaption />
+      <HeroBar />
     </section>
 
     {/* Proof */}
@@ -93,7 +120,8 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
         <h2 id="services-title" data-split>What I can help with</h2>
       </div>
       <div className="services">
-        {services.map((s, i) => <article className="service" key={s.title} data-reveal>
+        {services.map((s, i) => <article className="service" key={s.title} data-reveal onPointerEnter={() => { scene.hovered = `svc-${i}`; }} onPointerLeave={() => { scene.hovered = null; }}>
+          <div className="icon-slot" data-icon={`svc-${i}`} aria-hidden="true" />
           <span className="num">{String(i + 1).padStart(2, '0')}</span>
           <h3>{s.title}</h3>
           <p>{s.body}</p>
@@ -109,7 +137,7 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
         <h2 id="process-title" data-split>From first call to running smoothly</h2>
       </div>
       <ol className="process">
-        {process.map((s, i) => <li key={s.title} data-reveal><span className="num">{String(i + 1).padStart(2, '0')}</span><h3>{s.title}</h3><p>{s.body}</p></li>)}
+        {process.map((s, i) => <li key={s.title} data-reveal onPointerEnter={() => { scene.hovered = `step-${i}`; }} onPointerLeave={() => { scene.hovered = null; }}><div className="icon-slot icon-slot-sm" data-icon={`step-${i}`} aria-hidden="true" /><span className="num">{String(i + 1).padStart(2, '0')}</span><h3>{s.title}</h3><p>{s.body}</p></li>)}
       </ol>
     </section>
 
@@ -132,18 +160,5 @@ export default function Home({ booted, onContact }: { booted: boolean; onContact
     </section>
 
     <GitHubActivity />
-
-    <CTA onContact={onContact} />
   </div>;
-}
-
-export function CTA({ onContact, title = 'Have a project in mind?' }: { onContact: () => void; title?: string }) {
-  return <section className="cta" aria-labelledby="cta-title">
-    <h2 id="cta-title" data-split>{title}</h2>
-    <p data-reveal>A new store, a custom system, or a task you'd like to stop doing by hand. Send a message on LinkedIn or put a short brief together.</p>
-    <div className="cta-actions" data-reveal>
-      <button className="btn btn-dark" onClick={onContact}>Write a project brief</button>
-      <a className="btn btn-line" href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={16} />Message on LinkedIn</a>
-    </div>
-  </section>;
 }

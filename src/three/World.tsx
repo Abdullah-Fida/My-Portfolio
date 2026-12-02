@@ -3,10 +3,13 @@ import type { ReactNode } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, PerformanceMonitor, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { allScreenImages, heroProjects, projectById, projects } from '../content';
+import { allScreenImages, heroPanels, projectById, projects } from '../content';
 import type { Project } from '../content';
-import { scene, setHeroIndex } from '../store';
+import { scene } from '../store';
 import { DEVICE_SET_HEIGHT, DEVICE_SET_WIDTH, DeviceSet } from './Devices';
+import { Icon } from './Icons';
+import type { IconKind } from './Icons';
+import { RING_SIZE, Ring } from './Ring';
 
 /**
  * One 3D world behind every page. The camera follows the page scroll 1:1, so objects at z = 0
@@ -61,7 +64,7 @@ function Rig() {
 
 /* ———————————————— A device set placed on a DOM "stage" ———————————————— */
 
-function Stage({ selector, project, index = 0, fill = 0.66, hero = false, children }: {
+function Stage({ selector, project, index = 0, fill = 0.72, hero = false, children }: {
   selector: string; project: Project; index?: number; fill?: number; hero?: boolean; children?: ReactNode;
 }) {
   const box = useAnchor(selector);
@@ -69,6 +72,7 @@ function Stage({ selector, project, index = 0, fill = 0.66, hero = false, childr
   const inner = useRef<THREE.Group>(null);
   const open = useRef(0);
   const power = useRef(0);
+  const scroll = useRef(0);
   const start = useRef<number | null>(null);
   const hover = useRef(0);
   const phase = useRef(Math.random() * 6);
@@ -96,6 +100,9 @@ function Stage({ selector, project, index = 0, fill = 0.66, hero = false, childr
     }
     open.current = THREE.MathUtils.damp(open.current, targetOpen, hero ? 3 : 5, delta);
     power.current = THREE.MathUtils.smoothstep(open.current, 0.55, 0.95);
+    // The page on the screens scrolls with the site: top of the capture as the stage enters, further down as it rises.
+    const scrollTarget = THREE.MathUtils.smoothstep(rel, hero ? -0.25 : -0.6, hero ? 1.1 : 0.8) * power.current;
+    scroll.current = THREE.MathUtils.damp(scroll.current, scrollTarget, 3.2, delta);
 
     hover.current = THREE.MathUtils.damp(hover.current, scene.hovered === project.id ? 1 : 0, 5, delta);
     // Visual centre of the tilted set sits ~1.15 units above its base.
@@ -110,24 +117,60 @@ function Stage({ selector, project, index = 0, fill = 0.66, hero = false, childr
 
   return <group ref={outer} visible={false}>
     <group ref={inner}>
-      <DeviceSet desktop={desktop} mobile={mobile} index={index} open={open} power={power} />
+      <DeviceSet desktop={desktop} mobile={mobile} index={index} open={open} power={power} scroll={scroll} />
       {children}
     </group>
   </group>;
 }
 
-/** The hero devices cycle through the live sites. */
-function HeroStage() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    setHeroIndex(0);
-    const id = setInterval(() => { if (scene.revealed) setI(v => { const n = (v + 1) % heroProjects.length; setHeroIndex(n); return n; }); }, 4200);
-    return () => clearInterval(id);
-  }, []);
-  // A composite project whose screens are the hero list, so one device set cycles through them all.
-  const hero: Project = { ...projects[0], id: 'hero', screens: heroProjects.map(id => projectById(id)!.screens[0]) };
-  return <Stage selector=".hero-stage" project={hero} index={i} fill={0.95} hero />;
+/** The hero ring of project screens, fitted to the .hero-stage element. */
+function HeroRing({ motion }: { motion: boolean }) {
+  const box = useAnchor('.hero-stage');
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const b = box.current;
+    if (!g.current) return;
+    g.current.visible = b.ok;
+    if (!b.ok) return;
+    // The tilted ring's front screen sits low and close to the camera, so fit by height and lift it.
+    // On phones the ring may run off both edges so the front screen stays readable.
+    const narrow = innerWidth < 760;
+    // The ring sits above the headline, so keep its floor reflection inside the stage.
+    const scale = Math.min((b.w * (narrow ? 1.6 : 0.72)) / RING_SIZE.w, b.h / (RING_SIZE.h * (narrow ? 1.75 : 2.15)));
+    g.current.position.set(b.x, b.y + b.h * (narrow ? 0.12 : 0.15), 0);
+    g.current.scale.setScalar(scale);
+  });
+  return <group ref={g} visible={false}><Ring motion={motion} /></group>;
 }
+
+/** A 3D icon sitting in a DOM slot, turning slowly; spins up while its card is hovered. */
+function IconSlot({ id, kind }: { id: string; kind: IconKind }) {
+  const box = useAnchor(`[data-icon="${id}"]`);
+  const g = useRef<THREE.Group>(null);
+  const spin = useRef<THREE.Group>(null);
+  const hover = useRef(0);
+  const phase = useRef(Math.random() * 6);
+  useFrame((state, delta) => {
+    const b = box.current;
+    if (!g.current || !spin.current) return;
+    g.current.visible = b.ok;
+    if (!b.ok) return;
+    const t = state.clock.elapsedTime;
+    hover.current = THREE.MathUtils.damp(hover.current, scene.hovered === id ? 1 : 0, 6, delta);
+    const scale = (Math.min(b.w, b.h) / 2.2) * (1 + hover.current * 0.08);
+    g.current.position.set(b.x, b.y + Math.sin(t * 1.1 + phase.current) * 0.05 * scale, 0);
+    g.current.scale.setScalar(scale);
+    const sway = Math.sin(t * 0.6 + phase.current) * 0.55 + scene.pointerX * 0.25;
+    spin.current.rotation.y = hover.current > 0.02 ? spin.current.rotation.y + delta * 3.2 * hover.current : THREE.MathUtils.damp(spin.current.rotation.y % (Math.PI * 2), sway, 2.5, delta);
+    spin.current.rotation.x = THREE.MathUtils.damp(spin.current.rotation.x, Math.sin(t * 0.7 + phase.current) * 0.18 + scene.pointerY * 0.15, 3, delta);
+  });
+  return <group ref={g} visible={false}><group ref={spin}><Icon kind={kind} /></group></group>;
+}
+
+export const iconSlots: { id: string; kind: IconKind }[] = [
+  { id: 'svc-0', kind: 'bag' }, { id: 'svc-1', kind: 'browser' }, { id: 'svc-2', kind: 'spark' },
+  { id: 'step-0', kind: 'search' }, { id: 'step-1', kind: 'blocks' }, { id: 'step-2', kind: 'plane' }, { id: 'step-3', kind: 'loop' },
+];
 
 function CaseStage({ id }: { id: string }) {
   const p = projectById(id);
@@ -142,18 +185,22 @@ function CaseStage({ id }: { id: string }) {
 
 /* ———————————————— Renderer ———————————————— */
 
+/** A dark studio: one big soft key from above, two strip lights for crisp metal edges, a cool fill. */
 function Studio() {
-  return <Environment resolution={256} frames={1}>
-    <Lightformer form="rect" intensity={2.4} position={[0, 6, 2]} rotation-x={Math.PI / 2} scale={[12, 6, 1]} />
-    <Lightformer form="rect" intensity={1.4} position={[-7, 2, 3]} rotation-y={Math.PI / 2} scale={[6, 4, 1]} />
-    <Lightformer form="rect" intensity={1.0} position={[7, 1, 3]} rotation-y={-Math.PI / 2} scale={[6, 4, 1]} />
-    <Lightformer form="rect" intensity={0.6} color="#c9d4ff" position={[0, 1, 9]} scale={[10, 3, 1]} />
+  return <Environment resolution={512} frames={1}>
+    <Lightformer form="rect" intensity={3.4} position={[0, 6, 2]} rotation-x={Math.PI / 2} scale={[12, 6, 1]} />
+    <Lightformer form="rect" intensity={0.5} color="#ffe9d2" position={[0, -4, 4]} rotation-x={-Math.PI / 2} scale={[12, 4, 1]} />
+    <Lightformer form="rect" intensity={4} position={[-6, 1.5, 1]} rotation-y={Math.PI / 2} scale={[1.2, 8, 1]} />
+    <Lightformer form="rect" intensity={3} color="#dfe6ff" position={[6, 1.5, -1]} rotation-y={-Math.PI / 2} scale={[1.2, 8, 1]} />
+    <Lightformer form="rect" intensity={0.9} color="#9fb0ff" position={[0, 1, 9]} scale={[10, 3, 1]} />
+    <Lightformer form="rect" intensity={2.2} position={[0, 5, -7]} scale={[16, 7, 1]} />
+    <Lightformer form="ring" intensity={1.2} color="#ffffff" position={[3, 4, -6]} scale={3} />
   </Environment>;
 }
 
 /** Loads every screen up front (the boot screen waits for it), then compiles shaders before signalling ready. */
 function Ready({ onReady }: { onReady: () => void }) {
-  useTexture(allScreenImages);
+  useTexture([...allScreenImages, ...heroPanels.map(p => p.image)]);
   const { gl, scene: root, camera } = useThree();
   useEffect(() => {
     gl.compile(root, camera);
@@ -166,32 +213,37 @@ function Ready({ onReady }: { onReady: () => void }) {
 
 export type Route = { page: 'home' } | { page: 'project'; id: string; next: string };
 
-export default function World({ route, onReady, paused }: { route: Route; onReady: () => void; paused: boolean }) {
-  const [dpr, setDpr] = useState(1.6);
+export default function World({ route, onReady, paused, motion }: { route: Route; onReady: () => void; paused: boolean; motion: boolean }) {
+  const [dpr, setDpr] = useState(2);
   useEffect(() => { remeasureAll(); }, [route]);
   return (
     <Canvas
       style={{ pointerEvents: 'none' }}
+      eventSource={document.getElementById('root')!}
+      eventPrefix="client"
       frameloop={paused ? 'never' : 'always'}
       dpr={[1, dpr]}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ position: [0, 0, D], fov: FOV, near: 0.1, far: 80 }}
     >
-      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.6)} />
+      <PerformanceMonitor onDecline={() => setDpr(1.25)} onIncline={() => setDpr(2)} />
       <Rig />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[3, 8, 6]} intensity={1.2} />
+      <ambientLight intensity={0.35} />
+      <directionalLight position={[3, 8, 6]} intensity={1.4} />
+      <directionalLight position={[-6, 2, -4]} intensity={0.8} color="#b8c4ff" />
       <Studio />
 
       {route.page === 'home' && <>
-        <HeroStage />
+        <HeroRing motion={motion} />
         {projects.map(p => <Stage key={p.id} selector={`[data-stage="${p.id}"]`} project={p} />)}
+        {iconSlots.map(i => <IconSlot key={i.id} {...i} />)}
       </>}
       {route.page === 'project' && <>
         <CaseStage key={route.id} id={route.id} />
         <Stage key={`next-${route.next}`} selector={`[data-stage="${route.next}"]`} project={projectById(route.next)!} />
       </>}
 
+      <IconSlot id="footer" kind="plane" />
       <Ready onReady={onReady} />
     </Canvas>
   );

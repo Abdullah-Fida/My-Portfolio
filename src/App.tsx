@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
-import { Github, Linkedin } from './BrandIcons';
+import { ArrowUp, ArrowUpRight, Menu, X } from 'lucide-react';
+import { Linkedin } from './BrandIcons';
 import { ContactModal } from './Modals';
 import { allScreenImages, projectById, projects, profile } from './content';
 import { Link, navigate, usePath } from './router';
@@ -133,7 +133,7 @@ export default function App() {
     <div className="world" aria-hidden="true">
       <SceneBoundary onFail={onFail}>
         <Suspense fallback={null}>
-          <World route={route} onReady={onReady} paused={contact} />
+          <World route={route} onReady={onReady} paused={contact} motion={!reducedMotion} />
         </Suspense>
       </SceneBoundary>
     </div>
@@ -154,23 +154,53 @@ export default function App() {
 
     <main id="main" key={routeKey}>
       {route.page === 'project'
-        ? <ProjectPage id={route.id} nextId={route.next} booted={booted} onContact={openContact} />
+        ? <ProjectPage id={route.id} nextId={route.next} booted={booted} />
         : <Home booted={booted} onContact={openContact} />}
     </main>
 
     <footer className="footer">
-      <div className="footer-top">
-        <div>
-          <Link className="logo" to="/"><span className="logo-dot" />Abdullah Fida</Link>
-          <p>Shopify stores, websites and AI automation.</p>
+      <div className="footer-inner">
+        <section className="footer-cta" aria-labelledby="footer-title">
+          <div className="footer-cta-copy">
+            <p className="eyebrow">Have a project in mind?</p>
+            <h2 id="footer-title" className="footer-title">Ready when you are.</h2>
+            <p className="footer-lead">A new store, a custom system, or a task you'd like to stop doing by hand. Send a message or put a short brief together.</p>
+            <div className="footer-actions">
+              <button className="btn btn-dark" onClick={openContact}>Start a project <ArrowUpRight size={17} /></button>
+              <a className="btn btn-line" href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={16} />Message me on LinkedIn</a>
+            </div>
+          </div>
+          <div className="icon-slot icon-slot-footer" data-icon="footer" aria-hidden="true" />
+        </section>
+
+        <div className="footer-grid">
+          <div className="footer-brand">
+            <Link className="logo" to="/"><span className="logo-dot" />Abdullah Fida</Link>
+            <p>Shopify stores, websites and AI automation, for businesses in the Netherlands, Pakistan, the UK and the US.</p>
+          </div>
+          <nav className="footer-col" aria-label="Footer">
+            <span>Explore</span>
+            <Link to="/">Home</Link>
+            {nav.map(([h, l]) => <a key={h} href={'/' + h} onClick={goSection(h)}>{l}</a>)}
+          </nav>
+          <div className="footer-col">
+            <span>Work</span>
+            {projects.slice(0, 4).map(p => <Link key={p.id} to={`/work/${p.id}`}>{p.title}</Link>)}
+          </div>
+          <div className="footer-col">
+            <span>Connect</span>
+            <a href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn <ArrowUpRight size={14} /></a>
+            <a href={profile.github} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14} /></a>
+            <a href="/cv/index.html" target="_blank" rel="noreferrer">View CV <ArrowUpRight size={14} /></a>
+            <a href="/cv/abdullah-fida-cv.pdf" download="Abdullah-Fida-CV.pdf">Download CV</a>
+          </div>
         </div>
-        <div className="footer-cols">
-          <div><span>Work</span>{projects.slice(0, 5).map(p => <Link key={p.id} to={`/work/${p.id}`}>{p.title}</Link>)}</div>
-          <div><span>Elsewhere</span><a href={profile.github} target="_blank" rel="noreferrer"><Github size={14} /> GitHub</a><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={14} /> LinkedIn</a></div>
-          <div><span>CV</span><a href="/cv/index.html" target="_blank" rel="noreferrer">View CV <ArrowUpRight size={13} /></a><a href="/cv/abdullah-fida-cv.pdf" download="Abdullah-Fida-CV.pdf">Download PDF <ArrowUpRight size={13} /></a></div>
+
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} Abdullah Fida</span>
+          <button className="footer-top" onClick={() => lenis.current ? lenis.current.scrollTo(0) : scrollTo(0, 0)}>Back to top <ArrowUp size={15} /></button>
         </div>
       </div>
-      <div className="footer-bottom"><span>© {new Date().getFullYear()} Abdullah Fida</span><button className="link" onClick={() => lenis.current ? lenis.current.scrollTo(0) : scrollTo(0, 0)}>Back to top</button></div>
     </footer>
 
     {contact && <ContactModal onClose={closeContact} />}

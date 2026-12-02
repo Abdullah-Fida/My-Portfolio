@@ -6,9 +6,9 @@ import { categoryLabels, projectById } from '../content';
 import { Link } from '../router';
 import { useReveals } from '../reveal';
 import { scene } from '../store';
-import { CTA, ProjectCard } from './Home';
+import { ProjectCard } from './Home';
 
-export default function ProjectPage({ id, nextId, booted, onContact }: { id: string; nextId: string; booted: boolean; onContact: () => void }) {
+export default function ProjectPage({ id, nextId, booted }: { id: string; nextId: string; booted: boolean }) {
   const p = projectById(id)!;
   const next = projectById(nextId)!;
   const root = useRef<HTMLDivElement>(null);
@@ -69,8 +69,8 @@ export default function ProjectPage({ id, nextId, booted, onContact }: { id: str
     <section className="case-section">
       <div className="section-head"><p className="eyebrow" data-reveal>{p.illustrative ? 'Interface illustration' : 'Screens'}</p><h2 data-split>{p.illustrative ? 'How it works on screen' : 'Desktop and mobile'}</h2></div>
       {p.screens.map(s => <div className="shots" key={s.desktop} data-reveal>
-        <figure className="shot-desktop"><span className="shot-bar"><i /><i /><i />{s.label && <em>{s.label}</em>}</span><img src={s.desktop} alt={`${p.title} ${s.label ?? ''} on desktop`} width={1280} height={800} /></figure>
-        <figure className="shot-mobile"><img src={s.mobile} alt={`${p.title} ${s.label ?? ''} on mobile`} width={390} height={844} /></figure>
+        <figure className="shot-desktop"><span className="shot-bar"><i /><i /><i />{s.label && <em>{s.label}</em>}{!p.illustrative && <small>Hover to scroll</small>}</span><div className="shot-view"><img src={s.desktop} alt={`${p.title} ${s.label ?? ''} on desktop`} loading="lazy" decoding="async" /></div></figure>
+        <figure className="shot-mobile"><div className="shot-view"><img src={s.mobile} alt={`${p.title} ${s.label ?? ''} on mobile`} loading="lazy" decoding="async" /></div></figure>
       </div>)}
     </section>
 
@@ -93,6 +93,5 @@ export default function ProjectPage({ id, nextId, booted, onContact }: { id: str
       <div className="cards cards-single"><ProjectCard project={next} featured /></div>
     </section>
 
-    <CTA onContact={onContact} title="Want something like this?" />
   </div>;
 }

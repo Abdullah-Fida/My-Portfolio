@@ -1,10 +1,10 @@
 {
-  "capturedAt": "2026-11-26T09:21:29.801Z",
+  "capturedAt": "2026-12-02T02:33:56.068Z",
   "projects": [
     {
       "slug": "ahsantechlink",
       "url": "https://ahsantechlink.com",
-      "capturedAt": "2026-11-26T09:20:31.385Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/ahsantechlink-desktop.jpg",
       "mobile": "/assets/previews/ahsantechlink-mobile.jpg",
       "embedAllowed": false,
@@ -20,7 +20,7 @@
     {
       "slug": "ikonnect",
       "url": "https://www.ikonnectservice.com",
-      "capturedAt": "2026-11-26T09:21:14.530Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/ikonnect-desktop.jpg",
       "mobile": "/assets/previews/ikonnect-mobile.jpg",
       "embedAllowed": true,
@@ -37,7 +37,7 @@
     {
       "slug": "pressvane",
       "url": "https://pressvane.com",
-      "capturedAt": "2026-11-26T09:20:54.320Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/pressvane-desktop.jpg",
       "mobile": "/assets/previews/pressvane-mobile.jpg",
       "embedAllowed": false,
@@ -53,7 +53,7 @@
     {
       "slug": "tcg-nl",
       "url": "https://www.thetcgplug.nl",
-      "capturedAt": "2026-11-26T09:19:51.686Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/tcg-nl-desktop.jpg",
       "mobile": "/assets/previews/tcg-nl-mobile.jpg",
       "embedAllowed": false,
@@ -69,7 +69,7 @@
     {
       "slug": "tcg-shop",
       "url": "https://thetcgplug.shop",
-      "capturedAt": "2026-11-26T09:19:51.694Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/tcg-shop-desktop.jpg",
       "mobile": "/assets/previews/tcg-shop-mobile.jpg",
       "embedAllowed": false,
@@ -85,7 +85,7 @@
     {
       "slug": "wovenaa",
       "url": "https://wovenaa.com",
-      "capturedAt": "2026-11-26T09:20:31.370Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/wovenaa-desktop.jpg",
       "mobile": "/assets/previews/wovenaa-mobile.jpg",
       "embedAllowed": false,
@@ -101,7 +101,7 @@
     {
       "slug": "zonyx",
       "url": "https://www.zonyxautoinsurance.com",
-      "capturedAt": "2026-11-26T09:20:54.329Z",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
       "desktop": "/assets/previews/zonyx-desktop.jpg",
       "mobile": "/assets/previews/zonyx-mobile.jpg",
       "embedAllowed": true,
@@ -113,6 +113,22 @@
       "xFrameOptions": null,
       "frameAncestors": null,
       "title": "Zonyx Auto Insurance | Car, Bike & Van Cover"
+    },
+    {
+      "slug": "everhandy",
+      "url": "https://everhandy.shop",
+      "capturedAt": "2026-12-02T02:33:56.068Z",
+      "desktop": "/assets/previews/everhandy-desktop.jpg",
+      "mobile": "/assets/previews/everhandy-mobile.jpg",
+      "embedAllowed": false,
+      "notes": [
+        "Embedding blocked by response policy (X-Frame-Options: DENY)."
+      ],
+      "finalUrl": "https://everhandy.shop/",
+      "status": 200,
+      "xFrameOptions": "DENY",
+      "frameAncestors": "frame-ancestors 'none'",
+      "title": "EverHandy – Smart Pet Grooming, Toys & Beds for Dogs & Cats"
     }
   ]
 }

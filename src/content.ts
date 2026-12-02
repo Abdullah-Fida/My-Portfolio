@@ -42,7 +42,7 @@ export interface Project {
   /** Screens shown on the 3D devices: real captures, or labelled interface illustrations. */
   screens: Screen[];
   illustrative?: boolean;
-  visual: 'tcg' | 'wovenaa' | 'techlink' | 'news' | 'gym' | 'insurance' | 'agency' | 'social' | 'clips';
+  visual: 'tcg' | 'wovenaa' | 'everhandy' | 'techlink' | 'news' | 'gym' | 'insurance' | 'agency' | 'social' | 'clips';
   /** Soft tint behind the devices on cards and case-study heroes. */
   tint: string;
 }
@@ -69,7 +69,26 @@ export const projects: Project[] = [
     outcome: { value: '€300k', label: 'monthly sales across the TCG Plug stores I manage' },
     stack: ['Shopify', 'Store management', 'E-commerce', 'Live selling'],
     url: 'https://www.thetcgplug.nl', secondUrl: 'https://thetcgplug.shop', secondLabel: 'Live shop',
-    screens: [cap('tcg-nl', 'Retail store'), cap('tcg-shop', 'Live shop')], visual: 'tcg', tint: '#ECE9E3',
+    screens: [cap('tcg-nl', 'Retail store'), cap('tcg-shop', 'Live shop')], visual: 'tcg', tint: '#1b1712',
+  },
+  {
+    id: 'everhandy', title: 'Everhandy', category: 'commerce',
+    description: 'A Shopify store for pet grooming, play and rest essentials.',
+    headline: 'Happy paws, zero stress, and a store that sells it.',
+    role: 'Shopify store development',
+    market: 'United States', platform: 'Shopify', status: 'Live storefront',
+    business: 'A US pet brand selling nail scratch boards, paw washers, deshedding tools, toys and beds for dogs and cats, backed by a 60-day money-back guarantee.',
+    challenge: 'Pet products are bought on trust and impulse. The store has to show each product working, make offers obvious and keep the route to checkout short.',
+    summary: 'A Shopify storefront built around hero products, clear offers and a friendly brand voice, with collections for paw care, play time and rest.',
+    built: [
+      { title: 'Branded storefront', body: 'A custom look with its own type, colour and illustration style instead of a stock theme.' },
+      { title: 'Hero product pages', body: 'Products like the treat-drawer scratch board explained feature by feature, with offer pricing up front.' },
+      { title: 'Collections', body: 'Paw Care & Grooming, Play Time and Rest & Mealtime, so shoppers find the right thing fast.' },
+      { title: 'Trust and offers', body: 'Guarantee, shipping and returns messaging, plus bundle and seasonal offers across the store.' },
+    ],
+    stack: ['Shopify', 'Theme development', 'E-commerce', 'Conversion'],
+    url: 'https://everhandy.shop',
+    screens: [cap('everhandy')], visual: 'everhandy', tint: '#121a19',
   },
   {
     id: 'pressvane', title: 'PressVane', category: 'automation',
@@ -88,7 +107,7 @@ export const projects: Project[] = [
     ],
     stack: ['Web development', 'AI agents', 'Publishing automation'],
     url: 'https://pressvane.com',
-    screens: [cap('pressvane')], visual: 'news', tint: '#E9EBEF',
+    screens: [cap('pressvane')], visual: 'news', tint: '#17171a',
   },
   {
     id: 'wovenaa', title: 'Wovenaa', category: 'commerce',
@@ -107,7 +126,7 @@ export const projects: Project[] = [
     ],
     stack: ['Shopify', 'Fashion e-commerce', 'Store management'],
     url: 'https://wovenaa.com',
-    screens: [cap('wovenaa')], visual: 'wovenaa', tint: '#EFE8DF',
+    screens: [cap('wovenaa')], visual: 'wovenaa', tint: '#1c1713',
   },
   {
     id: 'ahsantechlink', title: 'Ahsan Techlink', category: 'commerce',
@@ -126,7 +145,7 @@ export const projects: Project[] = [
     ],
     stack: ['Shopify', 'Web development', 'Technical catalogue'],
     url: 'https://ahsantechlink.com',
-    screens: [cap('ahsantechlink')], visual: 'techlink', tint: '#E6EAEE',
+    screens: [cap('ahsantechlink')], visual: 'techlink', tint: '#131720',
   },
   {
     id: 'zonyx', title: 'Zonyx Auto Insurance', category: 'development',
@@ -145,7 +164,7 @@ export const projects: Project[] = [
     ],
     stack: ['Web development', 'Responsive UI', 'Insurance'],
     url: 'https://www.zonyxautoinsurance.com',
-    screens: [cap('zonyx')], visual: 'insurance', tint: '#E8ECEA',
+    screens: [cap('zonyx')], visual: 'insurance', tint: '#18170f',
   },
   {
     id: 'ikonnect', title: 'Ikonnect Service', category: 'development',
@@ -164,7 +183,7 @@ export const projects: Project[] = [
     ],
     stack: ['Web development', 'Agency', 'AI services'],
     url: 'https://www.ikonnectservice.com',
-    screens: [cap('ikonnect')], visual: 'agency', tint: '#EEE9E8',
+    screens: [cap('ikonnect')], visual: 'agency', tint: '#1d1513',
   },
   {
     id: 'gym-management', title: 'Gym Access System', category: 'development',
@@ -182,7 +201,7 @@ export const projects: Project[] = [
       { title: 'Automatic messages', body: 'Member messages go out automatically as part of the same flow.' },
     ],
     stack: ['Full-stack', 'Access control', 'Automation'],
-    screens: [ill('gym')], illustrative: true, visual: 'gym', tint: '#E7EAF3',
+    screens: [ill('gym')], illustrative: true, visual: 'gym', tint: '#141619',
   },
   {
     id: 'social-agent', title: 'Social Publishing Agent', category: 'automation',
@@ -200,7 +219,7 @@ export const projects: Project[] = [
       { title: 'No manual posting', body: 'The routine copy-paste-publish step is gone.' },
     ],
     stack: ['AI agents', 'Social automation', 'Workflows'],
-    screens: [ill('social')], illustrative: true, visual: 'social', tint: '#ECE8F1',
+    screens: [ill('social')], illustrative: true, visual: 'social', tint: '#191520',
   },
   {
     id: 'stream-clips', title: 'Stream Clipping Pipeline', category: 'automation',
@@ -218,17 +237,34 @@ export const projects: Project[] = [
       { title: 'Publishing', body: 'Clips are posted to social platforms, with YouTube automation built in.' },
     ],
     stack: ['Video automation', 'AI workflows', 'YouTube'],
-    screens: [ill('clips')], illustrative: true, visual: 'clips', tint: '#E9E7EE',
+    screens: [ill('clips')], illustrative: true, visual: 'clips', tint: '#171418',
   },
 ];
 
 export const projectById = (id: string) => projects.find(p => p.id === id);
 
-/** Every image the 3D devices use, preloaded during boot so nothing pops in. */
-export const allScreenImages = Array.from(new Set(projects.flatMap(p => p.screens.flatMap(s => [s.desktop, s.mobile]))));
+/**
+ * The 3D screens use GPU-sized copies of the captures (1280 px wide desktop, 512 px wide phone):
+ * that is already more than a device screen ever covers on a display, and keeps video memory sane.
+ * The full-resolution files are used where images are shown in the page itself.
+ */
+export const tex = (src: string) => src.replace('/assets/previews/', '/assets/previews/tex/');
 
-/** Hero stage rotation: the live sites first. */
-export const heroProjects = ['the-tcg-plug', 'pressvane', 'wovenaa', 'zonyx', 'ahsantechlink', 'ikonnect'];
+/** Every image the 3D layer uses, preloaded during boot so nothing pops in. */
+export const allScreenImages = Array.from(new Set(projects.flatMap(p => p.screens.flatMap(s => [tex(s.desktop), tex(s.mobile)]))));
+
+/** Screens on the hero ring. Each one opens its project. */
+export const heroPanels: { image: string; project: string; label: string }[] = [
+  { image: tex('/assets/previews/tcg-nl-desktop.jpg'), project: 'the-tcg-plug', label: 'The TCG Plug' },
+  { image: tex('/assets/previews/everhandy-desktop.jpg'), project: 'everhandy', label: 'Everhandy' },
+  { image: tex('/assets/previews/pressvane-desktop.jpg'), project: 'pressvane', label: 'PressVane' },
+  { image: tex('/assets/previews/wovenaa-desktop.jpg'), project: 'wovenaa', label: 'Wovenaa' },
+  { image: tex('/assets/previews/zonyx-desktop.jpg'), project: 'zonyx', label: 'Zonyx Auto Insurance' },
+  { image: '/assets/illustrations/gym-desktop.jpg', project: 'gym-management', label: 'Gym Access System' },
+  { image: tex('/assets/previews/ahsantechlink-desktop.jpg'), project: 'ahsantechlink', label: 'Ahsan Techlink' },
+  { image: tex('/assets/previews/ikonnect-desktop.jpg'), project: 'ikonnect', label: 'Ikonnect Service' },
+  { image: tex('/assets/previews/tcg-shop-desktop.jpg'), project: 'the-tcg-plug', label: 'The TCG Plug · Live shop' },
+];
 
 export const services = [
   {
